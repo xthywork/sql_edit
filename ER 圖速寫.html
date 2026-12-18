@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ER 圖速寫</title>
+<meta name="claude:search" content="一個用文字畫資料庫關聯圖（ER 圖）的網頁工具，類似 QuickDBD。左邊用簡單語法輸入資料表、欄位與關聯，右邊即時畫出可拖曳的資料表方塊與鴉爪符號連線。可以自動排列、縮放平移，並匯出 PostgreSQL、MySQL、SQL Server 的建表 SQL 或 PNG 圖片。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#5b646c,#9aa4ad);--line:light-dark(#c9ced4,#3a4046);--red:light-dark(#e8251a,#ff4d40);--acc:light-dark(#1d5fd1,#5b9dff);--hd:light-dark(#0b0d0f,#2e353b);--card:light-dark(#fff,#23282d);--alt:light-dark(#eceef1,#1d2125);--onacc:light-dark(#fff,#08152b);--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html:root[data-mode=light]{color-scheme:light!important;--bg:#f3f4f6;--panel:#fff;--ink:#0b0d0f;--mute:#5b646c;--line:#c9ced4;--red:#e8251a;--acc:#1d5fd1;--hd:#0b0d0f;--card:#fff;--alt:#eceef1;--onacc:#fff}
+html:root[data-mode=dark]{color-scheme:dark!important;--bg:#16191c;--panel:#1f2327;--ink:#eef1f3;--mute:#9aa4ad;--line:#3a4046;--red:#ff4d40;--acc:#5b9dff;--hd:#2e353b;--card:#23282d;--alt:#1d2125;--onacc:#08152b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button,select{font:inherit;color:inherit}
+.btn{height:36px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:6px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}.btn.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}.btn.pri:hover{filter:brightness(1.08);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font:700 22px/1.05 "Inter Tight",Inter,sans-serif;margin:0 8px 0 0;letter-spacing:-.01em}
+header h1 i{font-style:normal;color:var(--acc)}
+header .sp{flex:1}
+.xw{position:relative}
+#xm{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:5px}
+#xm[hidden],#gm[hidden]{display:none}
+#gm{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
+#gm .gwin{width:min(780px,100%);height:min(560px,calc(100vh - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden}
+#gm .gbody{flex:1;min-height:0;display:grid;grid-template-columns:190px minmax(0,1fr)}
+#gm .gnav{background:var(--alt);border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+#gm .gnav button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:6px;font:500 14px Inter,sans-serif;color:var(--ink);cursor:pointer}
+#gm .gnav button:hover{background:color-mix(in srgb,var(--line) 50%,transparent)}
+#gm .gnav button[aria-current=true]{background:var(--acc);color:var(--onacc);font-weight:600}
+#gm .gpane{overflow:auto;padding:6px 22px 22px}
+#gm .gpane section{display:grid;gap:8px}#gm .ga[hidden]{display:none!important}#toast{z-index:60}#gm .gpane section[hidden]{display:none}
+#gm .gpane h3{font:700 20px/1.2 "Inter Tight",Inter,sans-serif;margin:14px 0 4px}
+@media(max-width:600px){#gm .gbody{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}#gm .gnav{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}#gm .gnav button{flex:none}}
+#gm .ph{display:flex;gap:6px;align-items:center;padding:12px;background:var(--hd);color:#fff}
+#gm .ph .lb{font:700 16px "Inter Tight",Inter,sans-serif}
+#gm .ph .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.3);width:36px;padding:0}
+#gm .gb{padding:4px 12px 14px;display:grid;gap:6px}
+#gm .lab{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute);margin:10px 0 0}
+#gm select{height:34px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);padding:0 8px;font:14px Inter,sans-serif;width:100%}
+#gm .gn{margin:0;font-size:12px;color:var(--mute);line-height:1.45}
+
+#gm .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0;transition:background .15s}
+.sw input::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{left:19px}
+#gm .ga svg{width:15px;height:15px}
+#cv.nogrid{background-image:none}
+#gm .ga{display:flex;align-items:center;gap:8px;width:100%;text-align:left}#gm .ga span{flex:1}#gm .ga small{font-size:12px;color:var(--mute)}
+#xm button[hidden]{display:none!important}
+#xm button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:14px;text-align:left;white-space:nowrap}
+#xm button:hover,#xm button:focus-visible{background:var(--alt)}#xm button span{flex:1}
+#gm .gh,#xm .gh{padding:6px 10px 2px;font-size:11px;font-weight:600;color:var(--mute)}#gm .sep,#xm .sep{height:1px;background:var(--line);margin:4px 6px}
+#stat{font-size:13px;color:var(--mute)}
+#stat b{color:var(--red);font-weight:600}
+main{display:grid;grid-template-columns:var(--ew,380px) 6px minmax(0,1fr);min-height:0}
+#split{cursor:col-resize;background:var(--line)}
+#split:hover{background:var(--acc)}
+main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #split{display:none}
+
+@media(max-width:760px){header h1{font-size:19px}main{grid-template-columns:1fr;grid-template-rows:40% minmax(0,1fr)}main.nocode{grid-template-rows:minmax(0,1fr)}#split{display:none}}
+</style>
+<div id="app">
+<header>
+  <h1>ER 圖<i>速寫</i></h1>
+  <span class="sp"></span>
+  
+  
+  <div class="xw"><button class="btn ic" id="bGear" aria-haspopup="dialog" aria-expanded="false" aria-label="設定" data-tip="設定"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="4.6"/><path d="M8 1.3v2M8 12.7v2M1.3 8h2M12.7 8h2M3.3 3.3l1.4 1.4M11.3 11.3l1.4 1.4M3.3 12.7l1.4-1.4M11.3 4.7l1.4-1.4"/></g></svg></button>
+</div>
+  <div class="xw"><button class="btn pri ic" id="bExp" aria-haspopup="menu" aria-expanded="false" aria-label="匯出與複製" data-tip="匯出與複製"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div id="xm" hidden role="menu"><div class="gh">圖片</div><button role="menuitem" data-dl="png" hidden><span>下載 PNG</span></button><button role="menuitem" data-dl="jpg" hidden><span>下載 JPG</span></button><button role="menuitem" data-dl="svg" hidden><span>下載 SVG</span></button><button role="menuitem" id="xCpImg"><span>複製圖片</span></button><button role="menuitem" id="bImg"><span>預覽並另存 PNG／JPG／SVG</span><kbd>I</kbd></button><button role="menuitem" id="xCpSvg"><span>複製 SVG 原始碼</span></button><div class="sep"></div><div class="gh">SQL</div><button role="menuitem" data-dl="sql" hidden><span>下載 SQL</span></button><button role="menuitem" id="xCpSql"><span>複製 SQL 原始碼</span></button><button role="menuitem" id="bSql"><span>匯出 SQL（選資料庫）</span><kbd>E</kbd></button></div></div>
+</header>
+<main>
+<style>
+#ed{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--panel);min-height:0}
+#code{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);min-height:0;overflow:hidden}
+#gut,#hl,#ta{font:var(--fs,13.5px)/var(--lh,22px) var(--mono);font-variant-ligatures:none;margin:0;padding:12px 0;tab-size:4}
+#gut{white-space:pre;color:var(--mute);text-align:right;padding-right:10px;overflow:hidden;user-select:none;background:var(--alt);border-right:1px solid var(--line)}
+#gut .e{color:var(--red);font-weight:600}
+#wrap{position:relative;min-height:0}
+#hl,#ta{position:absolute;inset:0;padding-left:12px;padding-right:12px;white-space:pre;overflow:auto}
+#hl{overflow:hidden;pointer-events:none;color:var(--ink)}
+#ta{color:transparent;caret-color:var(--ink);background:transparent;border:0;resize:none;outline:none;font-size:var(--fs,13.5px)}
+#ta::selection{background:color-mix(in srgb,var(--acc) 25%,transparent);color:transparent}
+#hl .h{font-weight:600;color:var(--ink)}#hl .h u{text-decoration:none;color:var(--mute);font-weight:400}
+#hl .m,#hl .c{color:var(--mute)}#hl .c{font-style:italic}
+#hl .t{color:var(--mute)}#hl .k{color:var(--acc)}#hl .r{color:var(--acc);font-weight:600}#hl .d{color:#2f7d5b}
+#hl .x{text-decoration:wavy underline var(--red)}
+#errs{max-height:120px;overflow:auto;border-top:1px solid var(--line);font-size:13px}
+#errs:empty{display:none}
+#errs button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 12px;cursor:pointer;color:var(--red)}
+#errs button:hover{background:var(--alt)}
+</style>
+<section id="ed">
+  <div id="code"><div id="gut"></div><div id="wrap"><pre id="hl" aria-hidden="true"></pre><textarea id="ta" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="資料表定義"></textarea></div></div>
+  <div id="errs"></div>
+</section>
+<div id="split" role="separator" aria-label="調整編輯區寬度"></div>
+<style>
+#cv{position:relative;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(color-mix(in srgb,var(--mute) 45%,transparent) 1px,transparent 1.2px)}
+#svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+#svg:active{cursor:grabbing}
+.tb{fill:var(--card);stroke:var(--line);stroke-width:1}
+.th{fill:var(--hd)}
+.tn{fill:#fff;font:700 14px "Inter Tight",Inter,sans-serif}
+.ta{fill:#fff;opacity:.6;font:400 12px Inter,sans-serif}
+.rl{stroke:var(--line);stroke-width:1;opacity:.6}
+.fn{fill:var(--ink);font:400 13px Inter,sans-serif}.fn.p{font-weight:600}
+.ft{fill:var(--mute);font:400 12px "JetBrains Mono",monospace}
+.ky{fill:var(--acc);font:600 10px Inter,sans-serif}.ky.f{fill:var(--mute)}
+.tbl{cursor:move}
+.tbl.hot .tb,.tbl.sel .tb{stroke:var(--acc);stroke-width:2}
+.rs{fill:color-mix(in srgb,var(--acc) 14%,transparent)}
+.hz{fill:transparent}
+.add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:#fff;stroke-width:2}
+.tbl:hover .add,.tbl.sel .add{opacity:1}.add:hover circle{fill:var(--ink)}
+.cn{fill:var(--card);stroke:var(--acc);stroke-width:1.5;opacity:0;cursor:crosshair}.tbl:hover .cn,.tbl.sel .cn,.linking .cn{opacity:1}
+#tmp{pointer-events:none}
+.eh{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.e{fill:none;stroke:var(--mute);stroke-width:1.4}
+.e.hot{stroke:var(--acc);stroke-width:2.2}
+.mk{fill:none;stroke:var(--mute);stroke-width:1.4}.mk.hot{stroke:var(--acc);stroke-width:2}
+.mc{fill:var(--bg);stroke:var(--mute);stroke-width:1.4}.mc.hot{stroke:var(--acc)}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;align-items:center}
+#zoom .btn{width:40px;padding:0;height:40px;font-size:18px}#zoom .btn.w{width:auto;padding:0 12px;font-size:14px}
+#zl{font:12px var(--mono);color:var(--mute);min-width:44px;text-align:center}
+ #pan{position:absolute;top:12px;right:12px;max-height:calc(100% - 24px);width:min(370px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:5}
+#pan[hidden],#epop[hidden]{display:none}
+#pan .ph{display:flex;gap:6px;align-items:center;padding:12px;background:var(--hd);color:#fff;border-radius:9px 9px 0 0}
+#pan .ph input{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}
+#pan .ph .nm{font:700 16px "Inter Tight",Inter,sans-serif;flex:2}#pan .ph .al{flex:1}
+#pan .ph button{background:transparent;color:#fff;border-color:rgba(255,255,255,.3);width:36px;padding:0}
+#pan input,#pan select{height:34px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);padding:0 8px;font:14px Inter,sans-serif;width:100%}
+#pan input.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+#pf{flex:1 1 auto;min-height:0;overflow:auto;padding:8px 12px}
+.fc{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:6px}
+.fc .r{display:flex;gap:6px;align-items:center}
+.ty{flex-wrap:nowrap!important}.ty select{flex:1}.ty .num{flex:0 0 72px;width:72px!important;font-family:var(--mono)!important}.ty .fTc{flex:1;font-family:var(--mono)!important}
+.fc .fX{width:34px;height:34px;padding:0;flex:none}
+.ch{height:28px;padding:0 9px;border:1px solid var(--line);border-radius:14px;background:none;font-size:12px;font-weight:600;cursor:pointer;color:var(--mute)}
+.ch[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.fc select{flex:1}.fc .fO{flex:0 0 118px}
+.lab{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+#pan .ph .lb{font:700 16px "Inter Tight",Inter,sans-serif}
+#pan .ph .bk{font-size:20px}
+.fl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:6px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 6px;cursor:pointer;font-size:14px}
+.fl:hover{background:var(--alt)}.fl b{font-size:10px;color:var(--mute)}.fl b.k{color:var(--acc)}.fl i{font:normal 12px var(--mono);color:var(--mute)}
+.fc .r{flex-wrap:wrap}
+#pan .pb{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.danger{color:var(--red)!important}
+.ic{width:36px;padding:0;display:inline-grid;place-items:center}.ic svg{width:16px;height:16px}
+#zl{border:0;background:none;cursor:pointer}
+#inl{position:absolute;top:12px;right:12px;width:min(400px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;z-index:5;background:var(--panel);border:2px solid var(--acc);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.22);padding:8px;display:grid;gap:6px}
+#inl[hidden],#cm[hidden],#pc[hidden],#tip[hidden]{display:none}
+#inl input,#inl select{height:32px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);padding:0 8px;font:14px Inter,sans-serif;width:100%}
+#inl input.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+#inl .r{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#inl .fN,#inl .tN{font-weight:600;flex:1 1 120px}#inl .ty{flex:2 1 180px}#inl .fD{flex:1 1 110px}#inl .tA{flex:0 1 110px}
+#inl .ic{height:32px;width:32px;flex:none}#inl .fc{border:0;padding:0}#pf .fc:last-child{border-bottom:0}#inl .ch{height:30px}
+#inl .ft2{font-size:12px;color:var(--mute);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+kbd{font:600 11px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:var(--alt);color:var(--ink);white-space:nowrap}
+#cm,#cm .sm{position:absolute;z-index:8;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:5px;font-size:14px}
+#cm .sm{display:none;left:100%;top:-6px;max-height:60vh;overflow:auto}#cm.flip .sm{left:auto;right:100%}
+#cm .mi{position:relative;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:5px;cursor:pointer;white-space:nowrap;user-select:none}
+#cm .mi:hover,#cm .mi.open{background:var(--alt)}#cm .mi:hover>.sm,#cm .mi.open>.sm{display:block}
+#cm .mi .ck{width:14px;color:var(--acc);font-weight:700;display:inline-grid}#cm .mi .lb{flex:1}#cm .mi.dis{opacity:.4;pointer-events:none}
+#cm .mi.dg,#cm .mi.dg .ck{color:var(--red)}#cm .mi.dg svg{width:14px;height:14px}#cm .ar{color:var(--mute)}
+#cm .sep{height:1px;background:var(--line);margin:4px 6px}#cm .gh{padding:6px 10px 2px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}
+#pc{position:fixed;z-index:20;display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--red);border-radius:8px;padding:6px 6px 6px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 16px)}
+#pc .ok{background:var(--red);border-color:var(--red);color:#fff;display:inline-flex;gap:6px;align-items:center}#pc .ok svg{width:14px;height:14px}
+#tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--panel);padding:6px 9px;border-radius:6px;font-size:12.5px;display:flex;gap:8px;align-items:center;max-width:280px;line-height:1.35}
+#tip kbd{background:transparent;color:var(--panel);border-color:color-mix(in srgb,var(--panel) 45%,transparent)}
+.hit{fill:transparent}
+#inl .ch2{display:flex;align-items:center;gap:8px}#inl .ctit{flex:1;font:600 15px "Inter Tight",Inter,sans-serif;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#inl .ctit b{color:var(--ink)}
+#inl .lab{margin:4px 0 0}
+#ied{position:absolute;z-index:6;margin:0;border:2px solid var(--acc);border-radius:3px;background:var(--card);color:var(--ink);font-family:Inter,sans-serif;font-weight:600;padding:0 3px;outline:none;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#ied[hidden]{display:none}#ied.dk{background:var(--hd);color:#fff;font-family:"Inter Tight",Inter,sans-serif;font-weight:700}#ied.mono{font-family:"JetBrains Mono",monospace;font-weight:400;text-align:right}#ied.bad{background:color-mix(in srgb,var(--red) 18%,var(--card))}
+#cm .sm{position:fixed!important}
+#epop{position:absolute;z-index:6;display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+@media(max-width:760px){#pan{top:auto;left:0;right:0;bottom:0;width:auto;max-height:72%;border-radius:12px 12px 0 0}}
+#bCode{position:absolute;left:0;top:12px;z-index:4;width:28px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.08)}
+#bCode:hover{color:var(--acc);border-color:var(--acc)}
+#bCode svg{transition:transform .2s}#bCode[aria-pressed=false] svg{transform:scaleX(-1)}
+@media(max-width:760px){#bCode{left:12px;top:0;width:44px;height:28px;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px}#bCode svg{transform:rotate(90deg)}#bCode[aria-pressed=false] svg{transform:rotate(-90deg)}}
+#dropl{stroke:var(--acc);stroke-width:3;stroke-linecap:round;fill:var(--acc);pointer-events:none}
+#fg{position:absolute;z-index:7;pointer-events:none;display:flex;gap:14px;align-items:center;padding:5px 10px;background:var(--card);border:2px solid var(--acc);border-radius:5px;box-shadow:0 8px 22px rgba(0,0,0,.25);font:600 13px Inter,sans-serif;color:var(--ink);white-space:nowrap;opacity:.95}
+#fg[hidden]{display:none}#fg i{font:400 12px "JetBrains Mono",monospace;color:var(--mute);font-style:normal}
+.tbl.fsrc{opacity:.75}.tbl.ftgt .tb{stroke:var(--acc);stroke-width:2}
+#ctb{position:absolute;left:40px;top:12px;z-index:4;display:flex;gap:6px;align-items:center}
+#ctb .btn{box-shadow:0 2px 8px rgba(0,0,0,.08)}#ctb .ic{font-size:16px}#ctb .btn:disabled{opacity:.45;cursor:default}
+@media(max-width:760px){#ctb{left:64px;top:8px}}
+#hint{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--mute);pointer-events:none}
+@media(max-width:760px){#hint{display:none}}
+</style>
+<section id="cv">
+  <button id="bCode" aria-pressed="true" aria-label="隱藏程式碼" data-tip="隱藏程式碼" data-kbd="Ctrl+B"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div id="fg" hidden></div>
+  <div id="ctb"><button class="btn pri" id="bAdd" data-tip="新增資料表" data-kbd="N">＋ 新增資料表</button><button class="btn ic" id="bUndo" aria-label="復原" data-tip="復原" data-kbd="Ctrl+Z">↶</button><button class="btn ic" id="bRedo" aria-label="重做" data-tip="重做" data-kbd="Ctrl+Shift+Z">↷</button></div>
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="vp"><g id="eg"></g><g id="tg"></g><path id="tmp" class="e hot" d=""/><path id="dropl" d=""/></g></svg>
+  <div id="zoom"><button class="btn w" id="bLayout" data-tip="自動排列" data-kbd="L">排列</button><button class="btn w" id="bFit" data-tip="全部顯示" data-kbd="F">全部</button><button class="btn" id="zOut" aria-label="縮小" data-tip="縮小" data-kbd="−">−</button><button id="zl" data-tip="縮放回 100%" data-kbd="0">100%</button><button class="btn" id="zIn" aria-label="放大" data-tip="放大" data-kbd="+">+</button></div>
+  <aside id="pan" hidden aria-label="資料表編輯"></aside>
+  <div id="epop" hidden><select class="btn" id="eOp" aria-label="關聯類型"></select><button class="btn ic danger" id="eDel" aria-label="刪除關聯" data-tip="刪除關聯（Shift+點擊跳過確認）" data-kbd="Delete"></button></div>
+  <div id="inl" hidden></div>
+  <input id="ied" hidden spellcheck="false" autocomplete="off" aria-label="直接編輯">
+  <div id="cm" hidden role="menu"></div>
+  <datalist id="types" hidden><option>int</option><option>bigint</option><option>varchar(255)</option><option>text</option><option>boolean</option><option>date</option><option>datetime</option><option>decimal(10,2)</option><option>money</option><option>uuid</option><option>float</option><option>json</option></datalist>
+  <div id="hint">點一下在右側編輯・右鍵看所有設定・拖曳紅點建立關聯・按 ? 看快捷鍵</div>
+</section>
+</main>
+</div>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0;width:min(760px,94vw);max-height:88vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dh h2{font:700 20px/1.1 "Inter Tight",Inter,sans-serif;margin:0;flex:1}
+.db{padding:16px;overflow:auto;max-height:calc(88vh - 70px)}
+#sqlOut{width:100%;height:52vh;font:13px/1.5 var(--mono);border:1px solid var(--line);border-radius:6px;padding:12px;background:var(--alt);color:var(--ink);resize:vertical;white-space:pre}
+select.btn{padding-right:8px}
+#imgOut{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block;margin:0 auto}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+#help table{border-collapse:collapse;width:100%;font-size:14px}
+#help td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:top}
+#help code,#help pre{font-family:var(--mono);font-size:13px}
+#help pre{background:var(--alt);padding:12px;border-radius:6px;overflow-x:auto;margin:0 0 14px}
+#help td:first-child{white-space:nowrap;color:var(--acc);font-family:var(--mono);font-weight:600}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+<dialog id="dSql"><div class="dh"><h2>匯出 SQL</h2>
+<select class="btn" id="dial" aria-label="資料庫"><option value="pg">PostgreSQL</option><option value="my">MySQL</option><option value="ms">SQL Server</option><option value="lite">SQLite</option></select>
+<button class="btn pri" id="cpSql">複製</button><button class="btn" data-close>關閉</button></div>
+<div class="db"><textarea id="sqlOut" readonly spellcheck="false" wrap="off"></textarea></div></dialog>
+
+<dialog id="dImg"><div class="dh"><h2>匯出圖片</h2>
+<select class="btn" id="imgFmt" aria-label="圖片格式"><option value="png">PNG</option><option value="jpg">JPG</option><option value="svg">SVG</option></select><button class="btn pri" id="cpImg">複製圖片</button><button class="btn" id="cpSvg">複製 SVG 原始碼</button><button class="btn" data-close>關閉</button></div>
+<div class="db"><img id="imgOut" alt="ER 圖"><p class="note" id="imgNote">在圖片上按右鍵（手機長按）即可另存成 PNG。</p></div></dialog>
+
+<dialog id="help"><div class="dh"><h2>說明</h2><button class="btn" data-close>關閉</button></div>
+<div class="db">
+<pre>資料表名稱 [as 別名]
+-
+欄位 型別 [PK] [FK] [NULL] [UNIQUE] [INDEX] [IDENTITY] [default=值] [關聯 表.欄位]</pre>
+<table>
+<tr><td>空白行</td><td>結束一張資料表，下一行開始新的資料表</td></tr>
+<tr><td>PK</td><td>主鍵（可多個欄位組成複合主鍵）</td></tr>
+<tr><td>NULL</td><td>允許空值；未寫則為 NOT NULL</td></tr>
+<tr><td>IDENTITY</td><td>自動遞增</td></tr>
+<tr><td>UNIQUE / INDEX</td><td>唯一約束 / 建立索引</td></tr>
+<tr><td>default=0</td><td>預設值，可用引號：<code>default='pending'</code></td></tr>
+<tr><td>&gt;- 表.欄</td><td>多對一（本欄是外鍵）</td></tr>
+<tr><td>-&lt; 表.欄</td><td>一對多</td></tr>
+<tr><td>- 表.欄</td><td>一對一</td></tr>
+<tr><td>&gt;-&lt; 表.欄</td><td>多對多</td></tr>
+<tr><td>0</td><td>在 - 旁加 0 表示可選，例如 <code>&gt;-0</code>、<code>0-</code></td></tr>
+<tr><td># 註解</td><td>井號後面的文字會被忽略</td></tr>
+</table>
+<h3 style="font:700 17px 'Inter Tight',Inter,sans-serif;margin:22px 0 8px">快捷鍵</h3>
+<p class="note" style="margin:0 0 8px">Mac 請用 ⌘ 取代 Ctrl。在輸入框裡打字時，單鍵快捷鍵不會觸發。</p>
+<table>
+<tr><td>Ctrl+B</td><td>顯示／隱藏左邊程式碼</td></tr>
+<tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>復原 / 重做（Ctrl+Y 也可以重做）</td></tr>
+<tr><td>N</td><td>新增資料表</td></tr>
+<tr><td>A</td><td>在選取的資料表新增欄位</td></tr>
+<tr><td>Ctrl+D</td><td>複製選取的資料表</td></tr>
+<tr><td>Delete</td><td>刪除選取的欄位、資料表或關聯（可用 Ctrl+Z 復原）</td></tr>
+<tr><td>Shift+點擊垃圾桶</td><td>刪除時跳過確認小視窗</td></tr>
+<tr><td>↑ / ↓</td><td>選取上一個 / 下一個欄位</td></tr>
+<tr><td>Shift+方向鍵</td><td>移動選取的資料表</td></tr>
+<tr><td>Enter / F2</td><td>在右側編輯框編輯選取項目的名稱</td></tr>
+<tr><td>P</td><td>開啟右側設定面板</td></tr>
+<tr><td>Alt+↑ / Alt+↓</td><td>上移 / 下移選取的欄位</td></tr>
+<tr><td>Shift+F10</td><td>開啟選取項目的右鍵選單</td></tr>
+<tr><td>Esc</td><td>關閉選單 / 取消直接編輯 → 回到資料表 → 取消選取</td></tr>
+<tr><td>F / L</td><td>全部顯示 / 自動排列</td></tr>
+<tr><td>+ / − / 0</td><td>放大 / 縮小 / 100%</td></tr>
+<tr><td>E / I</td><td>匯出 SQL / 匯出圖片</td></tr>
+<tr><td>?</td><td>開啟這個說明</td></tr>
+</table></div></dialog>
+<div id="toast" role="status"></div>
+<div id="gm" hidden><div class="gwin" role="dialog" aria-modal="true" aria-label="設定">
+<div class="ph"><span class="lb">設定</span><span style="flex:1"></span><button class="btn" id="gC" aria-label="關閉" data-tip="關閉" data-kbd="Esc">×</button></div>
+<div class="gbody">
+<nav class="gnav" aria-label="設定分類">
+<button data-sec="look" aria-current="true">外觀</button>
+<button data-sec="edit">編輯</button>
+<button data-sec="img">匯出圖片</button>
+<button data-sec="proj">專案</button>
+</nav>
+<div class="gpane">
+<section data-sec="look"><h3>外觀</h3>
+<label class="lab">深淺色<select id="mode" aria-label="深淺色模式"><option value="auto">跟隨系統</option><option value="light">淺色</option><option value="dark">深色</option></select></label>
+<label class="lab">連線樣式<select id="oRoute"><option value="curve">曲線</option><option value="ortho">直角折線</option><option value="line">直線</option></select></label>
+<label class="sw"><span>顯示網格</span><input type="checkbox" id="oGrid"></label>
+<label class="sw"><span>顯示欄位型別</span><input type="checkbox" id="oTypes"></label>
+</section>
+<section data-sec="edit" hidden><h3>編輯</h3>
+<label class="lab">資料庫<select id="db" aria-label="資料庫種類"><option value="pg">PostgreSQL</option><option value="my">MySQL</option><option value="ms">SQL Server</option><option value="lite">SQLite</option></select></label>
+<p class="gn">切換時會自動把所有欄位型別轉成該資料庫的寫法，可以用 Ctrl+Z 復原。</p>
+<label class="sw"><span>拖曳時對齊格線</span><input type="checkbox" id="oSnap"></label>
+<label class="lab">程式碼字級<select id="oFont"><option value="s">小</option><option value="m">中</option><option value="l">大</option></select></label>
+<label class="lab">新資料表的主鍵名稱<select id="oPk"><option value="TableID">表名＋ID（例如 CustomerID）</option><option value="id">id</option></select></label>
+</section>
+<section data-sec="img" hidden><h3>匯出圖片</h3>
+<label class="lab">解析度<select id="oScale"><option value="1">1 倍</option><option value="2">2 倍</option><option value="3">3 倍</option></select></label>
+<label class="sw"><span>PNG／SVG 透明背景</span><input type="checkbox" id="oTrans"></label>
+<p class="gn">JPG 不支援透明，一律會有底色。</p>
+</section>
+<section data-sec="proj" hidden><h3>專案</h3>
+<button class="btn ga" id="bSaveProj" hidden><span>下載專案檔</span><small>.json</small></button>
+<button class="btn ga" id="bOpenProj"><span>開啟專案檔或文字檔</span><small>.json／.txt</small></button>
+<button class="btn ga" id="bSample"><span>載入範例</span><small>可以復原</small></button>
+<button class="btn ga" id="bHelp"><span>語法與快捷鍵說明</span><kbd>?</kbd></button>
+<button class="btn ga danger" id="bClear" data-tip="Shift+點擊跳過確認"><span>清空畫布</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<input type="file" id="fileIn" accept=".json,.txt,.sql,.md,text/plain,application/json" hidden>
+</section>
+</div></div></div></div>
+<div id="pc" hidden role="dialog" aria-label="確認刪除"></div>
+<div id="tip" hidden role="tooltip"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ta=$('ta'),hl=$('hl'),gut=$('gut'),svg=$('svg'),vp=$('vp'),eg=$('eg'),tg=$('tg'),cv=$('cv');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAMPLE=`# 用文字描述資料表，右邊會即時畫出 ER 圖
+# 關係：>- 多對一、-< 一對多、- 一對一、>-< 多對多
+
+Customer
+-
+CustomerID PK integer IDENTITY
+Name varchar(100)
+Email varchar(200) UNIQUE
+Phone varchar(30) NULL
+CreatedAt timestamp default=now()
+
+Order as o
+-
+OrderID PK integer IDENTITY
+CustomerID integer FK >- Customer.CustomerID
+OrderDate timestamp
+Status varchar(20) default='pending' INDEX
+Total numeric(10,2)
+
+OrderLine
+-
+OrderLineID PK integer IDENTITY
+OrderID integer FK >- o.OrderID
+ProductID integer FK >- Product.ProductID
+Quantity integer default=1
+UnitPrice numeric(10,2)
+
+Product
+-
+ProductID PK integer IDENTITY
+Name varchar(200) INDEX
+Price numeric(10,2)
+CategoryID integer NULL FK >-0 Category.CategoryID
+
+Category
+-
+CategoryID PK integer IDENTITY
+Name varchar(100) UNIQUE
+ParentID integer NULL FK >-0 Category.CategoryID
+`;
+
+/* ---------- parser ---------- */
+const REL=/(>?0?-0?<?)\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)/;
+function parse(src){
+  const L=src.split('\n'),tables=[],rels=[],errs=[],kinds=[];
+  let cur=null,dash=false;
+  L.forEach((raw,i)=>{
+    const ci=raw.search(/(^|\s)#/);
+    const s=(ci<0?raw:raw.slice(0,ci)).trim();
+    if(!raw.trim()){kinds[i]='b';cur=null;return}
+    if(!s){kinds[i]='c';if(cur)cur.end=i;return}
+    if(!cur){
+      const m=s.match(/^([A-Za-z_]\w*)(?:\s+as\s+([A-Za-z_]\w*))?$/i);
+      if(!m){errs.push({i,msg:'無法辨識的資料表名稱（只能用英文、數字、底線）'});kinds[i]='x';return}
+      if(tables.some(t=>t.name===m[1]))errs.push({i,msg:`資料表「${m[1]}」重複定義`});
+      cur={name:m[1],alias:m[2]||'',fields:[],line:i,end:i,com:ci<0?'':raw.slice(ci).trim()};tables.push(cur);dash=true;kinds[i]='h';return;
+    }
+    cur.end=i;
+    if(dash&&/^-+$/.test(s)){dash=false;kinds[i]='d';return}
+    if(dash){errs.push({i,msg:'資料表名稱的下一行應該是「-」'});dash=false}
+    const nm=s.match(/^([A-Za-z_]\w*)\s*/);
+    if(!nm){errs.push({i,msg:'欄位名稱只能用英文、數字、底線'});kinds[i]='x';return}
+    const f={name:nm[1],type:'',pk:0,fk:0,nul:0,uq:0,ix:0,id:0,def:null,line:i,rel:null,com:ci<0?'':raw.slice(ci).trim()};
+    let rest=s.slice(nm[0].length);
+    rest=rest.replace(/default=('[^']*'|"[^"]*"|\S+)/i,(_,v)=>{f.def=v;return ' '}).replace(/\bNOT\s+NULL\b/i,' ');
+    const r=rest.match(REL);
+    if(r){rels.push({from:cur.name,fromCol:f.name,op:r[1],to:r[2],toCol:r[3],line:i});f.fk=1;f.rel={op:r[1],raw:r[2],col:r[3]};rest=rest.slice(0,r.index)+' '+rest.slice(r.index+r[0].length)}
+    for(const t of rest.match(/[^\s(]+(?:\([^)]*\))?/g)||[]){
+      const u=t.toUpperCase();
+      if(u==='PK')f.pk=1;else if(u==='FK')f.fk=1;else if(u==='NULL')f.nul=1;else if(u==='UNIQUE')f.uq=1;else if(u==='INDEX')f.ix=1;
+      else if(['IDENTITY','AUTOINCREMENT','AUTO_INCREMENT'].includes(u))f.id=1;
+      else if(!f.type)f.type=t;else errs.push({i,msg:`看不懂「${t}」`});
+    }
+    if(cur.fields.some(x=>x.name===f.name))errs.push({i,msg:`欄位「${f.name}」重複`});
+    cur.fields.push(f);kinds[i]='f';
+  });
+  const by={};tables.forEach(t=>{by[t.name]=t;if(t.alias)by[t.alias]=t});
+  const ok=[];
+  for(const r of rels){
+    const t=by[r.to];
+    if(!t){errs.push({i:r.line,msg:`找不到資料表「${r.to}」`});continue}
+    if(!t.fields.some(f=>f.name===r.toCol)){errs.push({i:r.line,msg:`「${t.name}」沒有欄位「${r.toCol}」`});continue}
+    const [a,b]=r.op.split('-');
+    const sf=by[r.from].fields.find(x=>x.name===r.fromCol);if(sf&&sf.rel)sf.rel.to=t.name;
+    r.to=t.name;r.lm=a.includes('>');r.lo=a.includes('0');r.rm=b.includes('<');r.ro=b.includes('0');
+    ok.push(r);
+  }
+  errs.sort((a,b)=>a.i-b.i);
+  return {tables,rels:ok,errs,kinds,by};
+}
+
+/* ---------- highlight ---------- */
+const TOK=/(default=(?:'[^']*'|"[^"]*"|\S+))|(>?0?-0?<?\s*[A-Za-z_]\w*\.[A-Za-z_]\w*)|\b(PK|FK|NULL|NOT|UNIQUE|INDEX|IDENTITY|AUTOINCREMENT|AUTO_INCREMENT)\b|([^\s(]+(?:\([^)]*\))?)/gi;
+function hlLine(raw,k,bad){
+  const ci=raw.search(/(^|\s)#/);
+  let code=ci<0?raw:raw.slice(0,ci),com=ci<0?'':raw.slice(ci);
+  let out='';
+  if(k==='h'){out=esc(code).replace(/(\s+as\s+)(\w+)/i,'<u>$1$2</u>');out=`<span class="h">${out}</span>`}
+  else if(k==='d')out=`<span class="m">${esc(code)}</span>`;
+  else if(k==='f'){
+    let last=0,n=0;TOK.lastIndex=0;let m;
+    while((m=TOK.exec(code))){
+      out+=esc(code.slice(last,m.index));
+      const v=esc(m[0]);
+      if(m[1])out+=`<span class="d">${v}</span>`;
+      else if(m[2])out+=`<span class="r">${v}</span>`;
+      else if(m[3])out+=`<span class="k">${v}</span>`;
+      else{n++;out+=n===2?`<span class="t">${v}</span>`:v}
+      last=m.index+m[0].length;
+    }
+    out+=esc(code.slice(last));
+  } else out=esc(code);
+  if(bad||k==='x')out=`<span class="x">${out||' '}</span>`;
+  return out+(com?`<span class="c">${esc(com)}</span>`:'');
+}
+
+/* ---------- state ---------- */
+let LH=22;const OD={route:'curve',grid:true,types:true,snap:true,font:'m',pk:'TableID',scale:'2',trans:false};
+let S={src:SAMPLE,pos:{},view:{x:40,y:40,k:1},db:'pg',code:true},P=null,geo={},prevNames=[];
+try{const s=JSON.parse(localStorage.getItem('erd.v1'));if(s&&typeof s.src==='string')S=Object.assign(S,s)}catch(e){}
+S.opt=Object.assign({},OD,S.opt||{});
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('erd.v1',JSON.stringify(S))}catch(e){}},300)}
+
+/* ---------- measure ---------- */
+const cx=document.createElement('canvas').getContext('2d');
+const tw=(s,f)=>{cx.font=f;return cx.measureText(s).width};
+const HH=34,RH=26,KW=30;
+const FT='700 14px "Inter Tight",Inter,sans-serif',FN='600 13px Inter,sans-serif',FY='12px "JetBrains Mono",monospace';
+const typeLabel=f=>(f.type||'')+(f.nul?'?':'');
+
+function measure(t){
+  let w=tw(t.name,FT)+28+(t.alias?tw(' as '+t.alias,'12px Inter')+4:0);
+  for(const f of t.fields)w=Math.max(w,KW+tw(f.name,FN)+(S.opt.types?22+tw(typeLabel(f),FY)+12:16));
+  return {w:Math.ceil(Math.max(170,w)),h:HH+Math.max(1,t.fields.length)*RH}
+}
+
+/* ---------- render ---------- */
+function render(){
+  geo={};let h='';
+  for(const t of P.tables){
+    const g=geo[t.name]=measure(t),p=S.pos[t.name]||(S.pos[t.name]={x:0,y:0}),w=g.w;
+    h+=`<g class="tbl${sel===t.name?' sel':''}" data-t="${esc(t.name)}" transform="translate(${p.x},${p.y})">`+
+      `<rect class="tb" width="${w}" height="${g.h}" rx="6"/>`+
+      `<path class="th" d="M0,6a6,6 0 0 1 6,-6h${w-12}a6,6 0 0 1 6,6v${HH-6}h${-w}z"/>`+
+      `<text class="tn" x="12" y="22">${esc(t.name)}${t.alias?`<tspan class="ta"> as ${esc(t.alias)}</tspan>`:''}</text>`+
+      (sel===t.name?`<rect class="hit" x="0" y="0" width="${w}" height="${HH}" ${mode.k==='t'?'':' data-tip="點一下編輯資料表"'}/>`:'');
+    t.fields.forEach((f,j)=>{
+      const y=HH+j*RH;
+      if(sel===t.name&&mode.k==='f'&&mode.j===j)h+=`<rect class="rs" x="1" y="${y+1}" width="${w-2}" height="${RH-2}"/>`;
+      if(j)h+=`<line class="rl" x1="0" x2="${w}" y1="${y}" y2="${y}"/>`;
+      if(f.pk||f.fk)h+=`<text class="ky${f.pk?'':' f'}" x="11" y="${y+17}">${f.pk?'PK':'FK'}</text>`;
+      h+=`<text class="fn${f.pk?' p':''}" x="${KW}" y="${y+17}">${esc(f.name)}</text>`;
+      if(S.opt.types)h+=`<text class="ft" x="${w-10}" y="${y+17}" text-anchor="end">${esc(typeLabel(f))}</text>`;
+      if(sel===t.name)h+=`<rect class="hit" x="6" y="${y}" width="${w-12}" height="${RH}" ${mode.k==='f'&&mode.j===j?'':' data-tip="點一下編輯欄位"'}/>`;
+      for(const sd of [0,1])h+=`<circle class="cn" data-f="${esc(f.name)}" data-s="${sd?1:-1}" cx="${sd*w}" cy="${y+RH/2}" r="6" data-tip="拖曳到另一張表的欄位以建立關聯"/>`;
+    });
+    h+=`<rect class="hz" x="0" y="${g.h}" width="${w}" height="30"/><g class="add" transform="translate(${w/2},${g.h+15})" data-tip="新增欄位" data-kbd="A"><circle r="10"/><path d="M-5,0H5M0,-5V5"/></g></g>`;
+  }
+  tg.innerHTML=h;
+  edges();
+  if(typeof placeInline==='function')placeInline();
+}
+function anchorY(t,col){const p=S.pos[t.name],j=t.fields.findIndex(f=>f.name===col);return p.y+(j<0?HH/2:HH+j*RH+RH/2)}
+function mark(x,y,d,many,opt,cls){
+  let s='';
+  if(many)s+=`<path class="mk ${cls}" d="M${x},${y-7}L${x+d*13},${y}M${x},${y+7}L${x+d*13},${y}"/>`;
+  else s+=`<path class="mk ${cls}" d="M${x+d*7},${y-6}V${y+6}"/>`;
+  if(opt)s+=`<circle class="mc ${cls}" cx="${x+d*19}" cy="${y}" r="4.5"/>`;
+  else s+=`<path class="mk ${cls}" d="M${x+d*17},${y-6}V${y+6}"/>`;
+  return s;
+}
+let hot='';
+let selE=-1,emid=[];
+function autoSides(A,B){
+  const a=S.pos[A.name],b=S.pos[B.name],ga=geo[A.name],gb=geo[B.name];
+  if(A!==B&&a.x+ga.w+30<b.x)return[1,-1];
+  if(A!==B&&b.x+gb.w+30<a.x)return[-1,1];
+  return[1,1];
+}
+function edges(){
+  let h='';emid=[];
+  P.rels.forEach((r,ri)=>{
+    const A=P.by[r.from],B=P.by[r.to],a=S.pos[A.name],b=S.pos[B.name],ga=geo[A.name],gb=geo[B.name];
+    if(!a||!b||!ga||!gb)return;
+    const y1=anchorY(A,r.fromCol),y2=anchorY(B,r.toCol);
+    let [d1,d2]=autoSides(A,B);
+    const key=r.from+'.'+r.fromCol,o=S.es&&S.es[key];
+    if(o){if(o.to===r.to+'.'+r.toCol&&o.auto===d1+','+d2){d1=o.a;d2=o.b}else{delete S.es[key];save()}}
+    const x1=d1>0?a.x+ga.w:a.x,x2=d2>0?b.x+gb.w:b.x;
+    const s1=x1+d1*24,s2=x2+d2*24;
+    let c1,c2;
+    if(d1===d2){c1=c2=d1>0?Math.max(s1,s2)+40:Math.min(s1,s2)-40}
+    else{const c=Math.max(40,Math.abs(s2-s1)/2);c1=s1+d1*c;c2=s2+d2*c}
+    const cls=(hot&&(hot===r.from||hot===r.to))||selE===ri?'hot':'';
+    emid[ri]={x:(s1+s2)/2,y:(y1+y2)/2};
+    let pd;
+    if(S.opt.route==='line')pd=`M${x1},${y1}H${s1}L${s2},${y2}H${x2}`;
+    else if(S.opt.route==='ortho'){let pts;
+      if(d1===d2){const ex=d1>0?Math.max(s1,s2)+16:Math.min(s1,s2)-16;pts=[[ex,y1],[ex,y2]]}
+      else{const mx=(s1+s2)/2;if((mx-s1)*d1>=0&&(mx-s2)*d2>=0)pts=[[mx,y1],[mx,y2]];else{const my=(y1+y2)/2;pts=[[s1,my],[s2,my]]}}
+      pd=`M${x1},${y1}H${s1}`+pts.map(q=>`L${q[0]},${q[1]}`).join('')+`L${s2},${y2}H${x2}`;}
+    else pd=`M${x1},${y1}H${s1}C${c1},${y1} ${c2},${y2} ${s2},${y2}H${x2}`;
+    h+=`<path class="e ${cls}" d="${pd}"/>`;
+    h+=mark(x1,y1,d1,r.lm,r.lo,cls)+mark(x2,y2,d2,r.rm,r.ro,cls);
+    h+=`<path class="eh" data-r="${ri}" d="${pd}"/>`;
+  });
+  eg.innerHTML=h;
+}
+function applyView(){
+  const v=S.view;vp.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);
+  const g=20*v.k;cv.style.backgroundSize=`${g}px ${g}px`;cv.style.backgroundPosition=`${v.x}px ${v.y}px`;
+  $('zl').textContent=Math.round(v.k*100)+'%';
+  if(typeof placeInline==='function')placeInline();
+}
+
+/* ---------- layout ---------- */
+function owner(r){return (!r.lm&&r.rm)?{o:r.to,t:r.from}:{o:r.from,t:r.to}}
+function autoLayout(){
+  const deps={};P.tables.forEach(t=>deps[t.name]=new Set());
+  P.rels.forEach(r=>{const {o,t}=owner(r);if(o!==t)deps[o].add(t)});
+  const rank={},vis={};
+  const rk=n=>{if(n in rank)return rank[n];if(vis[n])return 0;vis[n]=1;let m=0;deps[n].forEach(t=>m=Math.max(m,rk(t)+1));return rank[n]=m};
+  P.tables.forEach(t=>rk(t.name));
+  const cols=[];P.tables.forEach(t=>(cols[rank[t.name]]=cols[rank[t.name]]||[]).push(t));
+  let x=0;
+  for(const col of cols){if(!col)continue;let y=0,mw=0;
+    for(const t of col){const g=measure(t);S.pos[t.name]={x,y};y+=g.h+50;mw=Math.max(mw,g.w)}
+    x+=mw+110}
+}
+function bounds(){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const t of P.tables){const p=S.pos[t.name],g=geo[t.name]||measure(t);x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x+g.w+50);y1=Math.max(y1,p.y+g.h)}
+  return x0>x1?{x:0,y:0,w:100,h:100}:{x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+function fit(){
+  const b=bounds(),W=cv.clientWidth,H=cv.clientHeight,pad=40;
+  const k=Math.min(1.2,Math.max(.2,Math.min((W-pad*2)/b.w,(H-pad*2)/b.h)));
+  S.view={k,x:(W-b.w*k)/2-b.x*k,y:(H-b.h*k)/2-b.y*k};applyView();save();
+}
+
+/* ---------- update ---------- */
+function update(){
+  S.src=ta.value;P=parse(S.src);
+  const names=P.tables.map(t=>t.name);
+  const added=names.filter(n=>!S.pos[n]),gone=prevNames.filter(n=>!names.includes(n));
+  if(added.length===1&&gone.length===1&&S.pos[gone[0]])S.pos[added[0]]={...S.pos[gone[0]]};
+  const placed=P.tables.filter(t=>S.pos[t.name]&&!added.includes(t.name));
+  if(added.length&&!placed.length&&!prevNames.length){autoLayout()}
+  else for(const n of added){if(S.pos[n])continue;
+    let mx=0,my=1e9;placed.forEach(t=>{const p=S.pos[t.name];mx=Math.max(mx,p.x+measure(t).w);my=Math.min(my,p.y)});
+    S.pos[n]={x:placed.length?mx+80:0,y:placed.length?my:0};placed.push(P.by[n]);}
+  prevNames=names;
+  render();highlight();snap();refreshPanel();
+  $('errs').innerHTML=P.errs.slice(0,30).map(x=>`<button data-l="${x.i}">第 ${x.i+1} 行：${esc(x.msg)}</button>`).join('');
+  save();
+}
+function highlight(){
+  const L=ta.value.split('\n'),bad=new Set(P.errs.map(e=>e.i));
+  hl.innerHTML=L.map((l,i)=>hlLine(l,P.kinds[i],bad.has(i))).join('\n')+'\n\n';
+  gut.innerHTML=L.map((_,i)=>bad.has(i)?`<span class="e">${i+1}</span>`:i+1).join('\n')+'\n\n';
+  sync();
+}
+function sync(){hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft;gut.scrollTop=ta.scrollTop}
+function gotoLine(i){
+  const L=ta.value.split('\n');let o=0;for(let j=0;j<i;j++)o+=L[j].length+1;
+  ta.focus();ta.setSelectionRange(o,o+(L[i]||'').length);ta.scrollTop=Math.max(0,i*LH-60);sync();
+}
+let ut;ta.addEventListener('input',()=>{clearTimeout(ut);ut=setTimeout(update,120)});
+ta.addEventListener('scroll',sync);
+ta.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();document.execCommand('insertText',false,'    ')}
+});
+let sel='';
+$('errs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gotoLine(+b.dataset.l)});
+
+/* ---------- pointer ---------- */
+const pts=new Map();let drag=null;
+const zoomAt=(k,cx0,cy0)=>{const v=S.view;k=Math.min(3,Math.max(.2,k));v.x=cx0-(cx0-v.x)*k/v.k;v.y=cy0-(cy0-v.y)*k/v.k;v.k=k;applyView()};
+const rel=e=>{const r=svg.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+svg.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'&&e.button!==0){if(drag)endDrag();return}
+  if(e.pointerType!=='touch'&&drag)endDrag();
+  svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,rel(e));
+  if(pts.size===2){const [a,b]=[...pts.values()];drag={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),k0:S.view.k};return}
+  hideTip();closeMenu();epop.hidden=true;
+  if(inlOpen)closeInline();
+  const cn=e.target.closest('.cn');
+  const ad=e.target.closest('.add');
+  if(ad){drag={type:'add',t:ad.closest('.tbl').dataset.t};return}
+  if(cn){const g=cn.closest('.tbl');drag={type:'link',dir:+cn.dataset.s||1,t:g.dataset.t,f:cn.dataset.f,x0:+cn.getAttribute('cx')+S.pos[g.dataset.t].x,y0:+cn.getAttribute('cy')+S.pos[g.dataset.t].y};svg.classList.add('linking');return}
+  const eh=e.target.closest('.eh');
+  if(eh){drag={type:'edge',i:+eh.dataset.r,was:selE===+eh.dataset.r,p:rel(e)};return}
+  const g=e.target.closest('.tbl');
+  if(g){const n=g.dataset.t,p=S.pos[n];drag={type:'t',n,g,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y,mv:0,wy:(rel(e).y-S.view.y)/S.view.k-p.y,wx:(rel(e).x-S.view.x)/S.view.k-p.x,was:sel===n?{...mode}:null};drag.fj=(m=>m.k==='f'?m.j:-1)(hitMode(n,drag.wy));tg.appendChild(g)}
+  else drag={type:'pan',sx:e.clientX,sy:e.clientY,ox:S.view.x,oy:S.view.y,mv:0};
+  if(e.pointerType==='touch'&&drag&&(drag.type==='t'||drag.type==='pan'||drag.type==='edge')){const ev={target:e.target,clientX:e.clientX,clientY:e.clientY};clearTimeout(lpT);lpT=setTimeout(()=>{if(drag&&!drag.mv&&pts.size===1){endDrag();openCtx(ev)}},550)}
+});
+let lpT;
+svg.addEventListener('pointermove',e=>{
+  if(drag&&e.pointerType!=='touch'&&!(e.buttons&1)){endDrag();return}
+  if(pts.has(e.pointerId))pts.set(e.pointerId,rel(e));
+  if(!drag)return;
+  if(drag.type==='pinch'&&pts.size===2){const [a,b]=[...pts.values()];zoomAt(drag.k0*Math.hypot(a.x-b.x,a.y-b.y)/drag.d0,(a.x+b.x)/2,(a.y+b.y)/2);return}
+  if(drag.type==='link'){const p=rel(e),v=S.view,wx=(p.x-v.x)/v.k,wy=(p.y-v.y)/v.k;$('tmp').setAttribute('d',`M${drag.x0},${drag.y0}C${drag.x0+drag.dir*60},${drag.y0} ${wx-(wx>drag.x0?60:-60)},${wy} ${wx},${wy}`);return}
+  if(drag.type==='edge'||drag.type==='add')return;
+  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>4){drag.mv=1;clearTimeout(lpT)}
+  if(drag.type==='t'&&drag.fj>=0){if(drag.mv)moveFieldDrag(e);return}
+  if(drag.type==='t'){const k=S.view.k,q=S.opt.snap?10:1,p={x:Math.round((drag.ox+dx/k)/q)*q,y:Math.round((drag.oy+dy/k)/q)*q};S.pos[drag.n]=p;drag.g.setAttribute('transform',`translate(${p.x},${p.y})`);edges()}
+  else if(drag.type==='pan'){S.view.x=drag.ox+dx;S.view.y=drag.oy+dy;applyView()}
+});
+const up=e=>{pts.delete(e.pointerId);clearTimeout(lpT);try{
+  if(drag&&drag.type==='link'&&e.type==='pointerup')finishLink(e);
+  if(drag&&drag.type==='add'&&e.type==='pointerup'){const t=drag.t;setTimeout(()=>addField(t),0)}
+  if(drag&&drag.type==='t'&&!drag.mv&&e.type==='pointerup'){const m=hitMode(drag.n,drag.wy),w=drag.was;
+    if(w&&w.k===m.k&&(m.k==='t'||w.j===m.j))openInline(partAt(drag.n,m,drag.wx));else select(drag.n,m)}
+  if(drag&&drag.type==='t'&&drag.fj>=0&&drag.mv&&e.type==='pointerup')dropField();
+  if(drag&&drag.type==='t'&&drag.fj<0&&drag.mv&&e.type==='pointerup')snap('pos');
+  if(drag&&drag.type==='edge'&&e.type==='pointerup'){select('');openEdge(drag.i,drag.p)}
+  if(drag&&drag.type==='pan'&&!drag.mv&&e.type==='pointerup')select('');
+  }finally{
+  clearFieldDrag();svg.classList.remove('linking');$('tmp').setAttribute('d','');
+  if(!pts.size){drag=null;save()}else if(drag&&drag.type==='pinch')drag=null}};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+/* ---------- field drag: reorder / move to another table ---------- */
+const fg=$('fg'),dropl=$('dropl');
+function clearFieldDrag(){fg.hidden=true;dropl.setAttribute('d','');tg.querySelectorAll('.fsrc,.ftgt').forEach(x=>x.classList.remove('fsrc','ftgt'))}
+function moveFieldDrag(e){
+  const T0=P.by[drag.n],f=T0&&T0.fields[drag.fj];if(!f)return;
+  if(fg.hidden){fg.innerHTML=`<span>${esc(f.name)}</span><i>${esc(typeLabel(f))}</i>`;fg.hidden=false;drag.g.classList.add('fsrc');hideTip();closeMenu()}
+  const r=rel(e);fg.style.left=(r.x+16)+'px';fg.style.top=(r.y+12)+'px';
+  const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('.tbl');
+  tg.querySelectorAll('.ftgt').forEach(x=>{if(x!==g)x.classList.remove('ftgt')});
+  if(!g){drag.tgt=null;dropl.setAttribute('d','');return}
+  const n=g.dataset.t,T=P.by[n],p=S.pos[n],gm=geo[n],v=S.view,wy=(r.y-v.y)/v.k-p.y;
+  const k=Math.max(0,Math.min(T.fields.length,Math.round((wy-HH)/RH)));
+  drag.tgt={t:n,k};g.classList.add('ftgt');
+  const y=p.y+HH+k*RH;dropl.setAttribute('d',`M${p.x+6},${y}H${p.x+gm.w-6}M${p.x+2},${y-4}v8M${p.x+gm.w-2},${y-4}v8`);
+}
+function dropField(){
+  const tg2=drag.tgt;if(!tg2)return;
+  const src=P.by[drag.n],j=drag.fj,f=src&&src.fields[j];if(!f)return;
+  if(tg2.t===src.name){
+    let k=tg2.k>j?tg2.k-1:tg2.k;if(k===j)return;
+    select(src.name,{k:'f',j});const [x]=M.fields.splice(j,1);M.fields.splice(k,0,x);mode={k:'f',j:k};writeModel();buildModel();render();if(panOpen)renderPanel();
+    toast(`已把 ${f.name} 移到第 ${k+1} 個`);return;
+  }
+  const T=P.by[tg2.t];
+  if(T.fields.some(x=>x.name===f.name)){toast(`${T.name} 已經有欄位 ${f.name}，沒有移動`);return}
+  const L=ta.value.split('\n');
+  for(const o of P.tables)for(const x of o.fields)if(x.rel&&x.rel.to===src.name&&x.rel.col===f.name){const c=cloneF(x);c.rel.raw=T.name;L[x.line]=fieldLine(c)}
+  const text=L[f.line],rem=f.line;
+  let ins;
+  if(tg2.k<T.fields.length)ins=T.fields[tg2.k].line;
+  else if(T.fields.length)ins=T.fields[T.fields.length-1].line+1;
+  else ins=(P.kinds[T.line+1]==='d'?T.line+2:T.line+1);
+  if(ins>rem){L.splice(ins,0,text);L.splice(rem,1)}else{L.splice(rem,1);L.splice(ins,0,text)}
+  commit(L.join('\n'));
+  const nt=P.by[T.name];select(T.name,{k:'f',j:Math.min(tg2.k,nt?nt.fields.length-1:0)});
+  toast(`已把 ${f.name} 從 ${src.name} 移到 ${T.name}（Ctrl+Z 復原）`);
+}
+function endDrag(){
+  for(const id of pts.keys())try{svg.releasePointerCapture(id)}catch(_){}
+  pts.clear();clearFieldDrag();drag=null;svg.classList.remove('linking');$('tmp').setAttribute('d','');edges();save();
+}
+svg.addEventListener('contextmenu',e=>{e.preventDefault();if(drag)endDrag();openCtx(e)});
+svg.addEventListener('lostpointercapture',e=>{if(drag&&pts.has(e.pointerId)&&e.pointerType!=='touch')endDrag()});
+window.addEventListener('blur',()=>{if(drag)endDrag()});
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=rel(e);zoomAt(S.view.k*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),p.x,p.y);save()},{passive:false});
+svg.addEventListener('dblclick',e=>{
+  const g=e.target.closest('.tbl'),eh=e.target.closest('.eh');
+  if(eh){openEdge(+eh.dataset.r,rel(e));return}
+  if(!g||inlOpen||e.target.closest('.cn,.add'))return;
+  const n=g.dataset.t,r=rel(e),m=hitMode(n,(r.y-S.view.y)/S.view.k-S.pos[n].y);
+  if(sel!==n||mode.k!==m.k||mode.j!==m.j)select(n,m);openInline(partAt(n,m,(r.x-S.view.x)/S.view.k-S.pos[n].x));
+});
+svg.addEventListener('mouseover',e=>{const g=e.target.closest('.tbl'),n=g?g.dataset.t:'';if(n!==hot){hot=n;tg.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('hot',x.dataset.t===n));if(!drag)edges()}});
+const zc=f=>{zoomAt(S.view.k*f,cv.clientWidth/2,cv.clientHeight/2);save()};
+$('zIn').onclick=()=>zc(1.2);$('zl').onclick=()=>{zoomAt(1,cv.clientWidth/2,cv.clientHeight/2);save()};$('zOut').onclick=()=>zc(1/1.2);
+$('bFit').onclick=fit;
+$('bLayout').onclick=()=>{autoLayout();render();fit();snap('layout')};
+$('bSample').onclick=()=>{ta.select();document.execCommand('insertText',false,SAMPLE)||(ta.value=SAMPLE);S.pos={};prevNames=[];update();autoLayout();render();fit();snap('layout');toast('已載入範例，可用 Ctrl+Z 復原')};
+
+/* splitter */
+{const sp=$('split');let on=false;
+sp.addEventListener('pointerdown',e=>{on=true;sp.setPointerCapture(e.pointerId)});
+sp.addEventListener('pointermove',e=>{if(on)document.querySelector('main').style.setProperty('--ew',Math.min(innerWidth-240,Math.max(240,e.clientX))+'px')});
+sp.addEventListener('pointerup',()=>on=false);}
+
+/* ---------- dialogs ---------- */
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+$('bHelp').onclick=()=>$('help').showModal();
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+async function copy(txt){try{await navigator.clipboard.writeText(txt);toast('已複製')}catch(e){toast('瀏覽器不允許複製，請手動選取')}}
+
+/* ---------- SQL ---------- */
+const DBS={pg:'PostgreSQL',my:'MySQL',ms:'SQL Server',lite:'SQLite'};
+const TYPES={
+ pg:[['整數',['smallint','integer','bigint','serial','bigserial']],['小數',['numeric(p,s)','decimal(p,s)','real','float8','money']],['文字',['varchar(n)','char(n)','text']],['日期時間',['date','time','timestamp','timestamptz','interval']],['其他',['boolean','uuid','json','jsonb','bytea','inet']]],
+ my:[['整數',['tinyint','smallint','mediumint','int','bigint']],['小數',['decimal(p,s)','float','double']],['文字',['varchar(n)','char(n)','tinytext','text','mediumtext','longtext']],['日期時間',['date','time','datetime','timestamp','year']],['其他',['boolean','bit','json','blob','longblob','binary(n)','varbinary(n)']]],
+ ms:[['整數',['tinyint','smallint','int','bigint']],['小數',['decimal(p,s)','numeric(p,s)','money','smallmoney','float','real']],['文字',['nvarchar(n)','varchar(n)','nchar(n)','char(n)']],['日期時間',['date','time','datetime','datetime2','smalldatetime','datetimeoffset']],['其他',['bit','uniqueidentifier','varbinary(n)','xml']]],
+ lite:[['型別',['integer','real','numeric','text','blob']]]};
+function specOf(d,base){for(const [,l] of TYPES[d])for(const sp of l){const b=sp.replace(/\(.*/,'');if(b===base)return{b,k:sp.includes('(p,s)')?'ps':sp.includes('(n)')?'n':''}}return null}
+const CANON={int:'int',integer:'int',int4:'int',mediumint:'int',serial:'int',bigint:'bigint',int8:'bigint',bigserial:'bigint',smallint:'smallint',int2:'smallint',tinyint:'tinyint',bool:'bool',boolean:'bool',bit:'bool',varchar:'varchar',nvarchar:'varchar',string:'varchar',char:'char',nchar:'char',text:'text',ntext:'text',tinytext:'text',mediumtext:'text',longtext:'text',datetime:'datetime',datetime2:'datetime',smalldatetime:'datetime',timestamp:'datetime',timestamptz:'datetime',datetimeoffset:'datetime',date:'date',time:'time',decimal:'decimal',numeric:'decimal',money:'money',smallmoney:'money',float:'float',real:'float',float4:'float',double:'double',float8:'double',uuid:'uuid',uniqueidentifier:'uuid',guid:'uuid',json:'json',jsonb:'json',blob:'blob',longblob:'blob',bytea:'blob',varbinary:'blob',binary:'blob'};
+const TGT={
+ pg:{int:'integer',bigint:'bigint',smallint:'smallint',tinyint:'smallint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'timestamp',date:'date',time:'time',decimal:'numeric',money:'money',float:'real',double:'float8',uuid:'uuid',json:'jsonb',blob:'bytea'},
+ my:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'datetime',date:'date',time:'time',decimal:'decimal',money:'decimal(19,4)',float:'float',double:'double',uuid:'char(36)',json:'json',blob:'blob'},
+ ms:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'bit',varchar:'nvarchar',char:'nchar',text:'nvarchar(max)',datetime:'datetime2',date:'date',time:'time',decimal:'decimal',money:'money',float:'real',double:'float',uuid:'uniqueidentifier',json:'nvarchar(max)',blob:'varbinary(max)'},
+ lite:{int:'integer',bigint:'integer',smallint:'integer',tinyint:'integer',bool:'integer',varchar:'text',char:'text',text:'text',datetime:'text',date:'text',time:'text',decimal:'numeric',money:'numeric',float:'real',double:'real',uuid:'text',json:'text',blob:'blob'}};
+function convType(t,d){
+  const m=(t||'').match(/^([^(]+)(\(.*\))?$/);if(!m)return t;
+  const c=CANON[m[1].toLowerCase()];if(!c)return t;
+  const r=TGT[d][c];if(r.includes('(')||d==='lite')return r;
+  let args=m[2];if(args&&/max/i.test(args)&&d!=='ms')args=null;
+  const sp=specOf(d,r);if(sp&&sp.k)return r+(args||(sp.k==='n'?'(255)':'(10,2)'));
+  return r;
+}
+const Q={pg:s=>`"${s}"`,my:s=>'`'+s+'`',ms:s=>`[${s}]`,lite:s=>`"${s}"`};
+const NOW={pg:'now()',my:'CURRENT_TIMESTAMP',ms:'GETDATE()',lite:'CURRENT_TIMESTAMP'};
+function sql(d){
+  const q=Q[d],out=[],lite=d==='lite';
+  out.push(`-- 由 ER 圖速寫產生（${DBS[d]}）`,'');
+  const fks=P.rels.map(r=>{let o=r.from,oc=r.fromCol,t=r.to,tc=r.toCol;if(!r.lm&&r.rm)[o,oc,t,tc]=[t,tc,o,oc];return{o,oc,t,tc}});
+  for(const t of P.tables){
+    const pk=t.fields.filter(f=>f.pk),litePk=lite&&pk.length===1&&pk[0].id;
+    const lines=t.fields.map(f=>{
+      let ty=f.type||'int';if(d!==S.db)ty=convType(ty,d);
+      if(litePk&&f.pk)return `    ${q(f.name)} INTEGER PRIMARY KEY AUTOINCREMENT`;
+      let s=`    ${q(f.name)} ${ty}`;
+      if(f.id&&!lite)s+=d==='pg'?' GENERATED BY DEFAULT AS IDENTITY':d==='my'?' AUTO_INCREMENT':' IDENTITY(1,1)';
+      s+=f.nul?' NULL':' NOT NULL';
+      if(f.def!=null)s+=' DEFAULT '+(/^now\(\)$/i.test(f.def)?NOW[d]:f.def);
+      return s;
+    });
+    if(pk.length&&!litePk)lines.push(`    CONSTRAINT ${q('pk_'+t.name)} PRIMARY KEY (${pk.map(f=>q(f.name)).join(', ')})`);
+    t.fields.filter(f=>f.uq).forEach(f=>lines.push(`    CONSTRAINT ${q('uc_'+t.name+'_'+f.name)} UNIQUE (${q(f.name)})`));
+    if(lite)fks.filter(k=>k.o===t.name).forEach(k=>lines.push(`    FOREIGN KEY (${q(k.oc)}) REFERENCES ${q(k.t)} (${q(k.tc)})`));
+    out.push(`CREATE TABLE ${q(t.name)} (`,lines.join(',\n'),');','');
+  }
+  if(!lite)for(const k of fks)out.push(`ALTER TABLE ${q(k.o)} ADD CONSTRAINT ${q('fk_'+k.o+'_'+k.oc)} FOREIGN KEY (${q(k.oc)})`,`    REFERENCES ${q(k.t)} (${q(k.tc)});`,'');
+  for(const t of P.tables)t.fields.filter(f=>f.ix).forEach(f=>out.push(`CREATE INDEX ${q('idx_'+t.name+'_'+f.name)} ON ${q(t.name)} (${q(f.name)});`));
+  return out.join('\n').trim()+'\n';
+}
+let dialect='pg';
+$('dial').onchange=e=>{dialect=e.target.value;$('sqlOut').value=sql(dialect)};
+$('bSql').onclick=()=>{dialect=S.db;$('dial').value=dialect;$('sqlOut').value=sql(dialect);$('dSql').showModal()};
+$('cpSql').onclick=()=>copy($('sqlOut').value);
+
+/* ---------- image ---------- */
+let svgText='',pngBlob=null;
+function snapshot(noBg){
+  hot='';tg.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot'));edges();
+  const b=bounds(),pad=30,W=Math.ceil(b.w+pad*2),H=Math.ceil(b.h+pad*2);
+  const c=svg.cloneNode(true),src=svg.querySelectorAll('*'),dst=c.querySelectorAll('*');
+  src.forEach((el,i)=>{const s=getComputedStyle(el);dst[i].removeAttribute('class');
+    dst[i].setAttribute('style',`fill:${s.fill};stroke:${s.stroke};stroke-width:${s.strokeWidth};opacity:${s.opacity};font-family:${s.fontFamily};font-size:${s.fontSize};font-weight:${s.fontWeight}`)});
+  c.removeAttribute('id');c.removeAttribute('style');c.setAttribute('width',W);c.setAttribute('height',H);c.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  c.querySelector('g').setAttribute('transform',`translate(${pad-b.x},${pad-b.y})`);
+  const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  bg.setAttribute('width',W);bg.setAttribute('height',H);bg.setAttribute('style','fill:'+getComputedStyle(cv).backgroundColor);
+  if(!noBg)c.insertBefore(bg,c.firstChild);
+  return {txt:new XMLSerializer().serializeToString(c),W,H};
+}
+function rasterize(cb,fmt){const {txt,W,H}=snapshot(S.opt.trans&&fmt!=='jpg');svgText=txt;const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(txt),img=new Image();
+  img.onload=()=>{try{const k=+S.opt.scale||2,cn=document.createElement('canvas');cn.width=W*k;cn.height=H*k;const g=cn.getContext('2d');g.scale(k,k);g.drawImage(img,0,0);cb(cn,url)}catch(e){cb(null,url)}};img.onerror=()=>cb(null,url);img.src=url;return url}
+function showImg(){const f=$('imgFmt').value;pngBlob=null;
+  const url=rasterize((cn,u)=>{if(!cn)return;cn.toBlob(b=>pngBlob=b,'image/png');if(f!=='svg')$('imgOut').src=cn.toDataURL(f==='jpg'?'image/jpeg':'image/png',.92)},f);
+  $('imgOut').src=url;$('imgNote').textContent=`在圖片上按右鍵（手機長按）即可另存成 ${f.toUpperCase()}。`}
+$('bImg').onclick=()=>{showImg();$('dImg').showModal()};
+$('imgFmt').onchange=showImg;
+function copyPng(){
+  try{navigator.clipboard.write([new ClipboardItem({'image/png':new Promise((res,rej)=>rasterize(cn=>cn?cn.toBlob(b=>b?res(b):rej(),'image/png'):rej(),'png'))})]).then(()=>toast('圖片已複製'),()=>toast('無法複製圖片，請用「預覽並另存」'))}catch(e){toast('無法複製圖片，請用「預覽並另存」')}
+}
+/* export menu */
+const xm=$('xm'),bExp=$('bExp');
+function closeX(){xm.hidden=true;bExp.setAttribute('aria-expanded','false')}
+bExp.onclick=()=>{if(xm.hidden){xm.hidden=false;bExp.setAttribute('aria-expanded','true');hideTip()}else closeX()};
+let DL=null;
+(async()=>{try{if(window.claude&&claude.use)DL=await claude.use('downloads')}catch(e){DL=null}
+  if(DL){document.querySelectorAll('#xm [data-dl]').forEach(b=>b.hidden=false);$('bSaveProj').hidden=false}})();
+function dlSave(filename,data){
+  if(!DL)return;
+  DL.save({filename,data}).then(()=>toast('已下載 '+filename),e=>{const c=e&&e.code;if(c==='declined')return;
+    if(c==='rate_limited')toast('上一個下載還在確認中，請稍後再試');
+    else if(c==='host_unavailable')toast('這個 App 不能存檔，請在瀏覽器或電腦上開啟');
+    else{toast('這裡無法下載，請改用複製');if(c==='unavailable'||c==='not_granted'||c==='capability_disabled'||c==='capability_removed')document.querySelectorAll('#xm [data-dl]').forEach(b=>b.hidden=true)}});
+}
+function dl(f){
+  if(f==='sql'){dlSave(`schema-${({pg:'postgresql',my:'mysql',ms:'sqlserver',lite:'sqlite'})[S.db]}.txt`,sql(S.db));return}
+  if(f==='svg'){dlSave('er-diagram.svg',snapshot(S.opt.trans).txt);return}
+  rasterize(cn=>{if(!cn){toast('無法產生圖片');return}cn.toBlob(b=>{if(b)dlSave('er-diagram.'+f,b);else toast('無法產生圖片')},f==='jpg'?'image/jpeg':'image/png',.92)},f);
+}
+xm.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;closeX();
+  if(b.dataset.dl){dl(b.dataset.dl);return}
+  if(b.id==='xCpImg')copyPng();else if(b.id==='xCpSvg')copy(snapshot(S.opt.trans).txt);else if(b.id==='xCpSql')copy(sql(S.db))});
+const gm=$('gm'),bGear=$('bGear');
+function closeG(){gm.hidden=true;bGear.setAttribute('aria-expanded','false')}
+function syncDb(){$('db').value=S.db;$('mode').value=S.mode||'auto';const o=S.opt;
+  $('oRoute').value=o.route;$('oGrid').checked=o.grid;$('oTypes').checked=o.types;$('oSnap').checked=o.snap;$('oFont').value=o.font;$('oPk').value=o.pk;$('oScale').value=String(o.scale);$('oTrans').checked=o.trans}
+function applyOpts(){const o=S.opt;cv.classList.toggle('nogrid',!o.grid);
+  const F={s:[12,19],m:[13.5,22],l:[15.5,25]}[o.font]||[13.5,22];LH=F[1];const c=$('code');c.style.setProperty('--fs',F[0]+'px');c.style.setProperty('--lh',F[1]+'px');
+  if(P){render();highlight()}}
+const OPTMAP={oRoute:['route','v'],oGrid:['grid','c'],oTypes:['types','c'],oSnap:['snap','c'],oFont:['font','v'],oPk:['pk','v'],oScale:['scale','v'],oTrans:['trans','c']};
+gm.addEventListener('change',e=>{const m=OPTMAP[e.target.id];if(!m)return;S.opt[m[0]]=m[1]==='c'?e.target.checked:e.target.value;applyOpts();save()});
+$('bOpenProj').onclick=()=>$('fileIn').click();
+$('bSaveProj').onclick=()=>dlSave('er-diagram.json',JSON.stringify({app:'er-sketch',v:1,db:S.db,src:ta.value,pos:S.pos,es:S.es||{}},null,2));
+$('fileIn').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;let t='';try{t=await f.text()}catch(_){toast('讀不到這個檔案');return}
+  let o=null;try{o=JSON.parse(t)}catch(_){}
+  select('');
+  if(o&&typeof o.src==='string'){S.pos=o.pos&&typeof o.pos==='object'?o.pos:{};S.es=o.es&&typeof o.es==='object'?o.es:{};if(DBS[o.db]){S.db=o.db;$('db').value=o.db}prevNames=[];commit(o.src);render();fit();snap('layout');toast('已開啟專案 '+f.name+'（Ctrl+Z 可復原）')}
+  else{S.pos={};S.es={};prevNames=[];commit(t);autoLayout();render();fit();snap('layout');toast('已載入 '+f.name+'（Ctrl+Z 可復原）')}
+};
+$('bClear').onclick=e=>confirmDel($('bGear'),'畫布上的所有資料表',()=>{select('');S.es={};S.pos={};prevNames=[];commit('');render();toast('已清空畫布（Ctrl+Z 復原）')},e);
+function applyMode(){const m=S.mode||'auto',de=document.documentElement;if(m==='auto'){delete de.dataset.mode;de.style.removeProperty('color-scheme')}else{de.dataset.mode=m;de.style.setProperty('color-scheme',m,'important')}if(typeof render==='function'&&P)render()}
+$('mode').onchange=e=>{S.mode=e.target.value;applyMode();save()};
+applyMode();
+bGear.onclick=()=>{if(gm.hidden){syncDb();gm.hidden=false;bGear.setAttribute('aria-expanded','true');hideTip();closeMenu();closeX();const c=gm.querySelector('.gnav [aria-current=true]');if(c)c.focus()}else closeG()};
+function gSec(k){gm.querySelectorAll('.gnav button').forEach(b=>b.setAttribute('aria-current',b.dataset.sec===k));gm.querySelectorAll('.gpane section').forEach(x=>x.hidden=x.dataset.sec!==k)}
+gm.addEventListener('pointerdown',e=>{if(e.target===gm)closeG()});
+gm.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.sec){gSec(b.dataset.sec);return}if(b.id==='gC'||b.closest('.gpane'))closeG()});
+document.addEventListener('pointerdown',e=>{if(!xm.hidden&&!xm.parentNode.contains(e.target))closeX();},true);
+$('cpSvg').onclick=()=>copy(svgText);
+$('cpImg').onclick=async()=>{try{if(!pngBlob)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':pngBlob})]);toast('圖片已複製')}catch(e){toast('無法複製圖片，請在圖片上按右鍵另存')}};
+
+/* ---------- diagram -> text ---------- */
+const epop=$('epop'),pan=$('pan');
+const isName=s=>/^[A-Za-z_]\w*$/.test(s),isType=s=>/^[^\s(#]+(\([^)#]*\))?$/.test(s);
+function fieldLine(f){
+  let d=f.def;if(d!=null&&d!==''&&/\s/.test(d)&&!/^['"].*['"]$/.test(d))d=`'${d.replace(/'/g,'')}'`;
+  return [f.name,f.type||'int',f.pk&&'PK',(f.fk||f.rel)&&'FK',f.nul&&'NULL',f.uq&&'UNIQUE',f.ix&&'INDEX',f.id&&'IDENTITY',
+    d!=null&&d!==''&&'default='+d,f.rel&&`${f.rel.op} ${f.rel.raw||f.rel.to}.${f.rel.col}`].filter(Boolean).join(' ')+(f.com?' '+f.com:'');
+}
+const cloneF=f=>({...f,rel:f.rel?{...f.rel}:null});
+function commit(src){
+  const old=ta.value;if(src===old)return;
+  let a=0;while(a<old.length&&a<src.length&&old[a]===src[a])a++;
+  let b=0;while(b<old.length-a&&b<src.length-a&&old[old.length-1-b]===src[src.length-1-b])b++;
+  ta.setRangeText(src.slice(a,src.length-b),a,old.length-b,'preserve');
+  clearTimeout(ut);update();
+}
+function editField(tn,fn,mut){
+  const t=P.by[tn],f=t&&t.fields.find(x=>x.name===fn);if(!f)return;
+  const L=ta.value.split('\n'),c=cloneF(f);mut(c);L[f.line]=fieldLine(c);commit(L.join('\n'));
+}
+/* relation drag */
+function finishLink(e){
+  const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('.tbl');if(!g)return;
+  const T=P.by[g.dataset.t],p=rel(e),v=S.view,wy=(p.y-v.y)/v.k-S.pos[T.name].y;
+  let j=Math.floor((wy-HH)/RH),tf=T.fields[j];
+  if(j<0||!tf)tf=T.fields.find(x=>x.pk)||T.fields[0];
+  if(!tf||(T.name===drag.t&&tf.name===drag.f))return;
+  const cn=el.closest('.cn');let d2=cn&&cn.closest('.tbl')===g?+cn.dataset.s:0;
+  if(!d2){const wx=(p.x-v.x)/v.k-S.pos[T.name].x;d2=wx<(geo[T.name]?geo[T.name].w:200)/2?-1:1}
+  const au=autoSides(P.by[drag.t],T);S.es=S.es||{};
+  if(drag.dir===au[0]&&d2===au[1])delete S.es[drag.t+'.'+drag.f];
+  else S.es[drag.t+'.'+drag.f]={a:drag.dir,b:d2,to:T.name+'.'+tf.name,auto:au.join(',')};
+  editField(drag.t,drag.f,f=>{f.rel={op:(f.rel&&f.rel.op)||'>-',raw:T.name,col:tf.name};f.fk=1});save();edges();snap('pos');
+  toast(`已建立關聯 ${drag.t}.${drag.f} → ${T.name}.${tf.name}`);
+}
+/* ---------- icons & helpers ---------- */
+const TRASH='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+const fmtK=k=>MAC?k.replace(/Ctrl\+/g,'⌘').replace(/Alt\+/g,'⌥').replace(/Shift\+/g,'⇧'):k;
+const kbdH=k=>k?`<kbd>${esc(fmtK(k))}</kbd>`:'';
+$('eDel').innerHTML=TRASH;
+function partAt(n,m,wx){if(m.k!=='f'||!S.opt.types)return 'name';const f=P.by[n].fields[m.j],g=geo[n];return f&&g&&wx>g.w-tw(typeLabel(f),FY)-22?'type':'name'}
+function hitMode(n,wy){const j=Math.floor((wy-HH)/RH);return wy<HH||!P.by[n].fields[j]?{k:'t'}:{k:'f',j}}
+
+/* ---------- tooltip ---------- */
+const tip=$('tip');let tipEl=null,tipT;
+function hideTip(){clearTimeout(tipT);tip.hidden=true;tipEl=null}
+document.addEventListener('mouseover',e=>{
+  const el=e.target.closest&&e.target.closest('[data-tip]');
+  if(el===tipEl)return;hideTip();if(!el||drag)return;tipEl=el;
+  tipT=setTimeout(()=>{
+    if(!document.contains(el))return;
+    tip.innerHTML=`<span>${esc(el.dataset.tip)}</span>${kbdH(el.dataset.kbd)}`;tip.hidden=false;
+    const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+    let x=r.left+r.width/2-w/2,y=r.bottom+8;if(y+h>innerHeight-4)y=r.top-h-8;
+    tip.style.left=Math.max(6,Math.min(x,innerWidth-w-6))+'px';tip.style.top=Math.max(6,y)+'px';
+  },350);
+});
+document.addEventListener('pointerdown',hideTip,true);
+
+/* ---------- delete confirm ---------- */
+const pc=$('pc');let pcFn=null;
+function closePc(){pc.hidden=true;pcFn=null}
+function confirmDel(anchor,what,fn,ev){
+  const r=anchor.getBoundingClientRect();closeMenu(true);
+  if(ev&&ev.shiftKey){closePc();fn();return}
+  pcFn=fn;pc.innerHTML=`<span>確定刪除${esc(what)}？</span><button class="btn" data-x>取消</button><button class="btn ok" data-ok>${TRASH}刪除</button>`;
+  pc.hidden=false;
+  const w=pc.offsetWidth,h=pc.offsetHeight;
+  let x=r.right+8,y=r.top+r.height/2-h/2;
+  if(x+w>innerWidth-6){x=r.left-w-8;if(x<6){x=Math.min(innerWidth-w-6,Math.max(6,r.left));y=r.bottom+6}}
+  pc.style.left=x+'px';pc.style.top=Math.max(6,Math.min(y,innerHeight-h-6))+'px';
+  pc.querySelector('[data-ok]').focus();
+}
+pc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const f=pcFn;closePc();if(b.hasAttribute('data-ok')&&f)f()});
+document.addEventListener('pointerdown',e=>{if(!pc.hidden&&!pc.contains(e.target))closePc()},true);
+
+/* ---------- edge ---------- */
+const OPS=[['>-','多對一'],['>-0','多對一（可選）'],['-<','一對多'],['0-<','一對多（可選）'],['-','一對一'],['-0','一對一（可選）'],['>-<','多對多']];
+let edgeR=null;
+function selectEdge(i){select('');selE=i;edges()}
+function openEdge(i,p){
+  const r=P.rels[i];if(!r)return;selE=i;edges();edgeR={t:r.from,f:r.fromCol};
+  const ops=OPS.some(o=>o[0]===r.op)?OPS:[[r.op,r.op],...OPS];
+  $('eOp').innerHTML=ops.map(([v,l])=>`<option value="${esc(v)}"${v===r.op?' selected':''}>${esc(r.from)} ${esc(l)} ${esc(r.to)}</option>`).join('');
+  epop.hidden=false;epop.style.left=Math.max(8,Math.min(p.x-120,cv.clientWidth-330))+'px';epop.style.top=Math.max(8,p.y-60)+'px';
+}
+function delEdge(i){const r=P.rels[i];if(!r)return;epop.hidden=true;selE=-1;editField(r.from,r.fromCol,f=>{f.rel=null;f.fk=0});toast('已刪除關聯（Ctrl+Z 復原）')}
+function setEdgeOp(i,op){const r=P.rels[i];if(r)editField(r.from,r.fromCol,f=>f.rel.op=op)}
+$('eOp').onchange=e=>{if(selE>=0)setEdgeOp(selE,e.target.value)};
+$('eDel').onclick=e=>{const i=selE;if(i>=0)confirmDel($('eDel'),'這條關聯',()=>delEdge(i),e)};
+
+/* ---------- selection & model ---------- */
+let M=null,mode={k:'t'},panOpen=false,inlOpen=false,inlStart='',inlSel='';
+const inl=$('inl');
+function select(n,m){
+  sel=n;mode=m||{k:'t'};selE=-1;epop.hidden=true;closeMenu();closePc();if(inlOpen)closeInline(true);
+  if(!n){M=null;closePanel();render();return}
+  buildModel();panOpen=true;pan.hidden=false;renderPanel();render();
+}
+function buildModel(){const t=P.by[sel];if(!t){sel='';M=null;return}
+  M={orig:t.name,name:t.name,alias:t.alias,fields:t.fields.map(cloneF)};if(mode.k==='f'&&!M.fields[mode.j])mode={k:'t'}}
+function openPanel(){if(!sel)return;panOpen=true;pan.hidden=false;renderPanel()}
+function closePanel(){panOpen=false;pan.hidden=true}
+function refreshPanel(){
+  if(!sel)return;if(!P.by[sel]){select('');return}
+  const a=document.activeElement;
+  if(inlOpen&&!inl.contains(a)&&a!==ied)closeInline(true);
+  if(pan.contains(a)||inl.contains(a)||a===ied)return;
+  buildModel();if(panOpen)renderPanel();
+}
+const CH=[['pk','PK'],['nul','NULL'],['uq','UNIQUE'],['ix','INDEX'],['id','自動遞增']];
+const chips=f=>CH.map(([k,l])=>`<button class="ch" data-k="${k}" aria-pressed="${!!f[k]}">${l}</button>`).join('');
+function renderPanel(){
+  if(!M||!panOpen)return;
+  if(mode.k==='t'){
+    pan.innerHTML=`<div class="ph"><span class="lb">資料表</span><span style="flex:1"></span><button class="btn" id="pC" aria-label="關閉" data-tip="關閉面板" data-kbd="Esc">×</button></div>
+    <div id="pf"><label class="lab">名稱<input class="tN" value="${esc(M.name)}"></label><label class="lab">別名（選填）<input class="tA" value="${esc(M.alias)}" placeholder="例如 o"></label>
+    <div class="lab">欄位（點一下編輯）</div>
+    ${M.fields.map((f,j)=>`<button class="fl" data-j="${j}"><b class="${f.pk?'k':''}">${f.pk?'PK':f.fk||f.rel?'FK':''}</b><span>${esc(f.name)}</span><i>${esc(f.type)}${f.nul?'?':''}</i></button>`).join('')}
+    <button class="btn" id="pF" style="width:100%;margin-top:8px" data-tip="新增欄位" data-kbd="A">＋ 新增欄位</button></div>
+    <div class="pb"><button class="btn" id="pG">看程式碼</button><span style="flex:1"></span><button class="btn ic danger" data-del="t" aria-label="刪除資料表" data-tip="刪除資料表（Shift+點擊跳過確認）" data-kbd="Delete">${TRASH}</button></div>`;
+    return;
+  }
+  const j=mode.j,f=M.fields[j],cur=f.rel&&f.rel.to?f.rel.to+'.'+f.rel.col:'';
+  const refs=P.tables.flatMap(t=>t.fields.map(x=>t.name+'.'+x.name)).filter(v=>v!==M.orig+'.'+f.name);
+  pan.innerHTML=`<div class="ph"><button class="btn bk" id="pB" aria-label="回到資料表" data-tip="回到資料表" data-kbd="Esc">‹</button><span class="lb">${esc(M.name)} 的欄位</span><span style="flex:1"></span><button class="btn" id="pC" aria-label="關閉" data-tip="關閉面板">×</button></div>
+  <div id="pf"><div class="fc" data-j="${j}">
+    <label class="lab">欄位名稱<input class="fN" value="${esc(f.name)}"></label>
+    <div class="lab">型別（${DBS[S.db]}）</div>${typeUI(f)}
+    <div class="lab">屬性</div><div class="r">${chips(f)}</div>
+    <label class="lab">預設值<input class="fD" value="${esc(f.def??'')}" placeholder="例如 0、'pending'、now()"></label>
+    <label class="lab">外鍵參照<select class="fR">${['',...refs].map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${v?'→ '+esc(v):'沒有外鍵'}</option>`).join('')}</select></label>
+    <label class="lab">關聯類型<select class="fO"${cur?'':' disabled'}>${OPS.map(([v,l])=>`<option value="${esc(v)}"${f.rel&&f.rel.op===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  </div></div>
+  <div class="pb"><button class="btn" id="pG">看程式碼</button><span style="flex:1"></span><button class="btn ic danger" data-del="f" aria-label="刪除欄位" data-tip="刪除欄位（Shift+點擊跳過確認）" data-kbd="Delete">${TRASH}</button></div>`;
+}
+function typeUI(f){
+  const m=(f.type||'').match(/^([^(]+)(?:\((.*)\))?$/),base=m?m[1].trim().toLowerCase():'',args=m&&m[2]!=null?m[2].split(',').map(x=>x.trim()):[];
+  const sp=specOf(S.db,base),custom=!sp;
+  let h=`<div class="r ty"><select class="fTs" aria-label="型別"><option value="__c"${custom?' selected':''}>自訂…</option>${TYPES[S.db].map(([g,l])=>`<optgroup label="${g}">${l.map(x=>{const b=x.replace(/\(.*/,'');return `<option value="${b}"${sp&&sp.b===b?' selected':''}>${esc(x.replace('(n)','(長度)').replace('(p,s)','(位數,小數)'))}</option>`}).join('')}</optgroup>`).join('')}</select>`;
+  if(custom)h+=`<input class="fTc" value="${esc(f.type)}" placeholder="輸入型別，例如 citext" aria-label="自訂型別">`;
+  else if(sp.k==='n')h+=`<input class="fP1 num" value="${esc(args[0]||'255')}" aria-label="長度" data-tip="長度" inputmode="numeric">`;
+  else if(sp.k==='ps')h+=`<input class="fP1 num" value="${esc(args[0]||'10')}" aria-label="總位數" data-tip="總位數" inputmode="numeric"><input class="fP2 num" value="${esc(args[1]||'2')}" aria-label="小數位數" data-tip="小數位數" inputmode="numeric">`;
+  return h+'</div>';
+}
+function composeType(c){
+  const v=c.querySelector('.fTs').value;
+  if(v==='__c'){const i=c.querySelector('.fTc');return i?i.value.trim():''}
+  const sp=specOf(S.db,v),p1=(c.querySelector('.fP1')||{}).value,p2=(c.querySelector('.fP2')||{}).value;
+  if(sp.k==='n')return `${v}(${(p1||'255').trim()})`;
+  if(sp.k==='ps')return `${v}(${(p1||'10').trim()},${(p2||'2').trim()})`;
+  return v;
+}
+function defaultType(spec){const b=spec.replace(/\(.*/,'');return spec.includes('(p,s)')?b+'(10,2)':spec.includes('(n)')?b+'(255)':b}
+function writeModel(){
+  const bad=!isName(M.name)||(M.alias&&!isName(M.alias))||M.fields.some(f=>!isName(f.name)||(f.type&&!isType(f.type)));
+  document.querySelectorAll('.tN').forEach(i=>i.classList.toggle('bad',!isName(M.name)));
+  document.querySelectorAll('.tA').forEach(i=>i.classList.toggle('bad',!!M.alias&&!isName(M.alias)));
+  document.querySelectorAll('#pan .fc,#inl .fc').forEach(c=>{const f=M.fields[+c.dataset.j];if(!f)return;
+    {const n=c.querySelector('.fN');if(n)n.classList.toggle('bad',!isName(f.name))}const ty=c.querySelector('.fTc')||c.querySelector('.fTs');if(ty)ty.classList.toggle('bad',!!f.type&&!isType(f.type))});
+  if(bad)return;
+  const t=P.by[M.orig];if(!t){select('');return}
+  if(M.name!==M.orig&&P.by[M.name]&&P.by[M.name]!==t){document.querySelectorAll('.tN').forEach(i=>i.classList.add('bad'));return}
+  const L=ta.value.split('\n'),out=[],q=M.fields.slice();
+  const emit=f=>{if(f.line!=null){const o=t.fields.find(x=>x.line===f.line),nl=fieldLine(f);out.push(o&&fieldLine(o)===nl?L[f.line]:nl)}else out.push(fieldLine(f))};
+  for(let i=t.line;i<=t.end;i++){
+    if(i===t.line){out.push(M.name+(M.alias?' as '+M.alias:'')+(t.com?' '+t.com:''));continue}
+    if(P.kinds[i]==='f'){if(q.length)emit(q.shift());continue}
+    out.push(L[i]);
+  }
+  q.forEach(emit);
+  if(M.name!==M.orig){
+    for(const o of P.tables)if(o!==t)for(const f of o.fields)if(f.rel&&f.rel.raw===M.orig){const c=cloneF(f);c.rel.raw=M.name;L[f.line]=fieldLine(c)}
+    M.fields.forEach(f=>{if(f.rel&&f.rel.raw===M.orig)f.rel.raw=M.name});
+    S.pos[M.name]=S.pos[M.orig];prevNames=prevNames.map(n=>n===M.orig?M.name:n);
+  }
+  L.splice(t.line,t.end-t.line+1,...out);
+  sel=M.name;M.orig=M.name;
+  commit(L.join('\n'));
+  const nt=P.by[M.name];if(nt)M.fields.forEach((f,j)=>{f.line=nt.fields[j]?nt.fields[j].line:null});
+}
+
+/* ---------- shared form events (panel + inline) ---------- */
+function rerenderOf(root){return root===pan?renderPanel:renderInline}
+function bindForm(root){
+  root.addEventListener('input',e=>{
+    const el=e.target;if(!M)return;
+    if(el.classList.contains('tN'))M.name=el.value.trim();else if(el.classList.contains('tA'))M.alias=el.value.trim();
+    else{const c=el.closest('.fc');if(!c)return;const f=M.fields[+c.dataset.j];if(!f)return;
+      if(el.classList.contains('fN'))f.name=el.value.trim();
+      else if(el.matches('.fP1,.fP2,.fTc'))f.type=composeType(c);
+      else if(el.classList.contains('fD'))f.def=el.value.trim()||null;
+      else return;}
+    writeModel();
+  });
+  root.addEventListener('change',e=>{
+    const el=e.target,c=el.closest('.fc');if(!c||!M)return;const f=M.fields[+c.dataset.j];if(!f)return;
+    if(el.classList.contains('fTs')){if(el.value!=='__c')f.type=composeType(c);writeModel();rerenderOf(root)();const n=root.querySelector(el.value==='__c'?'.fTc':'.fTs');if(n)n.focus();return}
+    if(el.classList.contains('fR')){
+      if(!el.value){f.rel=null;f.fk=0}else{const [tn,col]=el.value.split('.');f.rel={op:(f.rel&&f.rel.op)||'>-',raw:tn,to:tn,col};f.fk=1}
+      c.querySelector('.fO').disabled=!el.value;writeModel();
+    } else if(el.classList.contains('fO')&&f.rel){f.rel.op=el.value;writeModel()}
+  });
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||!M)return;
+    if(b.dataset.del==='t'){const n=M.orig;confirmDel(b,'資料表「'+n+'」',()=>delTable(n),e);return}
+    if(b.dataset.del==='f'){const f=M.fields[mode.j];if(f)confirmDel(b,'欄位「'+f.name+'」',delSel,e);return}
+    if(b.id==='pC'){closePanel();return}
+    if(b.id==='pG'){const t=P.by[sel];gotoLine(mode.k==='f'&&t.fields[mode.j]?t.fields[mode.j].line:t.line);return}
+    if(b.id==='pB'){select(sel,{k:'t'});return}
+    if(b.classList.contains('fl')){select(sel,{k:'f',j:+b.dataset.j});return}
+    if(b.id==='pF'){addField(sel);return}
+    if(b.dataset.done!=null){closeInline();return}
+    const c=b.closest('.fc');if(!c)return;const f=M.fields[+c.dataset.j];
+    if(b.classList.contains('ch')){const k=b.dataset.k;f[k]=f[k]?0:1;b.setAttribute('aria-pressed',!!f[k]);writeModel()}
+  });
+}
+bindForm(pan);bindForm(inl);
+pan.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
+
+/* ---------- in-place text editing + top-right property card ---------- */
+const ied=$('ied');
+function renderInline(){
+  if(!M){closeInline(true);return}
+  if(panOpen){inl.hidden=true;return}
+  inl.hidden=false;
+  const foot=extra=>`<div class="ft2"><span>${kbdH('Enter')} 完成</span><span>${kbdH('Esc')} 取消</span>${extra||''}<span style="flex:1"></span>`;
+  if(mode.k==='t'){
+    inl.innerHTML=`<div class="ch2"><span class="ctit">資料表 <b>${esc(M.name)}</b></span><button class="btn ic" data-done aria-label="完成" data-tip="完成" data-kbd="Enter">✓</button></div>
+    <label class="lab">別名<input class="tA" value="${esc(M.alias)}" placeholder="例如 o" aria-label="別名"></label>
+    ${foot()}<button class="btn ic danger" data-del="t" aria-label="刪除資料表" data-tip="刪除資料表（Shift+點擊跳過確認）" data-kbd="Delete">${TRASH}</button></div>`;
+  }else{
+    const j=mode.j,f=M.fields[j];if(!f){closeInline(true);return}
+    inl.innerHTML=`<div class="ch2"><span class="ctit">${esc(M.name)}.<b>${esc(f.name)}</b></span><button class="btn ic" data-done aria-label="完成" data-tip="完成" data-kbd="Enter">✓</button></div>
+    <div class="fc" data-j="${j}">
+      <div class="lab">型別（${DBS[S.db]}）</div>${typeUI(f)}
+      <div class="lab">屬性</div><div class="r">${chips(f)}</div>
+      <label class="lab">預設值<input class="fD" value="${esc(f.def??'')}" placeholder="例如 0、'pending'、now()" aria-label="預設值"></label>
+      ${foot(`<span>${kbdH('Tab')} 名稱 ⇄ 型別</span>`)}<button class="btn ic danger" data-del="f" aria-label="刪除欄位" data-tip="刪除欄位（Shift+點擊跳過確認）" data-kbd="Delete">${TRASH}</button></div></div>`;
+  }
+}
+function placeInline(){
+  if(!inlOpen||ied.hidden||!sel)return;
+  const p=S.pos[sel],g=geo[sel],t=P.by[sel],v=S.view,k=ied.dataset.k;if(!p||!g||!t)return;
+  let x,y,w,h=RH-4,fs=13;
+  if(k==='tN'){x=p.x+6;y=p.y+5;w=g.w-12;h=HH-10;fs=14}
+  else{const f=t.fields[mode.j];if(!f)return;const tW=tw(typeLabel(f),FY);y=p.y+HH+mode.j*RH+2;
+    if(k==='fN'){x=p.x+KW-5;w=Math.max(90,g.w-KW-tW-18)}else{w=Math.max(tW+22,120);x=p.x+g.w-5-w}}
+  Object.assign(ied.style,{left:v.x+x*v.k+'px',top:v.y+y*v.k+'px',width:w*v.k+'px',height:h*v.k+'px',fontSize:fs*v.k+'px'});
+}
+function startIed(k){
+  if(!M)return;const f=M.fields[mode.j];
+  ied.dataset.k=k;ied.className=k==='tN'?'dk':k==='fT'?'mono':'';
+  ied.value=k==='tN'?M.name:k==='fN'?f.name:f.type;
+  if(k==='fT'){$('types').innerHTML=TYPES[S.db].flatMap(([,l])=>l.map(sp=>`<option value="${esc(defaultType(sp))}">`)).join('');ied.setAttribute('list','types')}else ied.removeAttribute('list');
+  ied.classList.remove('bad');ied.hidden=false;placeInline();ied.focus();ied.select();
+}
+function openInline(part){
+  if(!sel)return;if(!M)buildModel();if(!M)return;
+  closeMenu();epop.hidden=true;openPanel();
+  const q=part==='type'?'.fTs':part==='fD'?'.fD':part==='tA'?'.tA':mode.k==='t'?'.tN':'.fN';
+  const el=pan.querySelector(q);if(el){el.focus();el.select&&el.select()}
+}
+function closeInline(silent){
+  if(!inlOpen)return;inlOpen=false;inl.hidden=true;inl.innerHTML='';ied.hidden=true;
+  if(!silent){buildModel();if(panOpen)renderPanel();render()}
+}
+function cancelInline(){
+  const s0=inlStart;closeInline(true);if(ta.value!==s0){sel=inlSel;commit(s0);toast('已取消修改')}buildModel();if(panOpen)renderPanel();render();
+}
+ied.addEventListener('input',()=>{
+  if(!M)return;const k=ied.dataset.k,v=ied.value.trim(),f=M.fields[mode.j];
+  if(k==='tN')M.name=v;else if(k==='fN')f.name=v;else f.type=v;
+  const ok=k==='fT'?(!v||isType(v)):isName(v);ied.classList.toggle('bad',!ok);
+  if(!ok)return;writeModel();renderInline();
+});
+ied.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();e.stopPropagation();closeInline();return}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelInline();return}
+  if(e.key==='Tab'&&mode.k==='f'){e.preventDefault();e.stopPropagation();
+    const k=ied.dataset.k;
+    if(!e.shiftKey&&k==='fN')startIed('fT');
+    else if(e.shiftKey&&k==='fT')startIed('fN');
+    else{const j=mode.j+(e.shiftKey?-1:1);if(M.fields[j]){closeInline();select(sel,{k:'f',j});openInline(e.shiftKey?'type':'name')}}
+  }
+});
+ied.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==ied)ied.hidden=true},0)});
+inl.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();e.stopPropagation();closeInline();return}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelInline()}
+});
+/* ---------- context menu ---------- */
+const cm=$('cm');let cmItems=null,cmBuild=null,cmAt=null,cmWorld=null;
+function closeMenu(keepPc){if(!cm.hidden){cm.hidden=true;cm.innerHTML='';cmItems=null}if(!keepPc)closePc()}
+function menuHTML(items,path){
+  return items.map((it,i)=>{
+    if(it.sep)return '<div class="sep"></div>';
+    if(it.gh)return `<div class="gh">${esc(it.gh)}</div>`;
+    const p=path?path+'.'+i:''+i;
+    return `<div class="mi${it.dis?' dis':''}${it.danger?' dg':''}" role="menuitem" tabindex="-1" data-p="${p}"${it.del?` data-tip="Shift+點擊跳過確認"`:''}>`+
+      `<span class="ck">${it.on?'✓':it.danger?TRASH:''}</span><span class="lb">${esc(it.t)}</span>`+
+      (it.sub?'<span class="ar">›</span>':kbdH(it.k))+
+      (it.sub?`<div class="sm">${menuHTML(it.sub,p)}</div>`:'')+'</div>';
+  }).join('');
+}
+function showMenu(build,at){
+  cmBuild=build;cmAt=at;cmItems=build();if(!cmItems)return;
+  cm.innerHTML=menuHTML(cmItems,'');cm.hidden=false;cm.classList.remove('flip');
+  const w=cm.offsetWidth,h=cm.offsetHeight;
+  const x=Math.max(6,Math.min(at.x,cv.clientWidth-w-6)),y=Math.max(6,Math.min(at.y,cv.clientHeight-h-6));
+  cm.style.left=x+'px';cm.style.top=y+'px';
+  if(x+w+230>cv.clientWidth)cm.classList.add('flip');
+}
+function posSub(mi){const sm=mi.querySelector(':scope>.sm');if(!sm)return;
+  const r=mi.getBoundingClientRect(),w=sm.offsetWidth||230,h=sm.offsetHeight||200;
+  let x=r.right-2;if(x+w>innerWidth-6)x=r.left-w+2;
+  sm.style.left=Math.max(6,x)+'px';sm.style.top=Math.max(6,Math.min(r.top-6,innerHeight-h-6))+'px';}
+cm.addEventListener('mouseover',e=>{const mi=e.target.closest('.mi');if(mi&&cm.contains(mi))posSub(mi)});
+cm.addEventListener('scroll',()=>{},true);
+function itemAt(p){let it=null,l=cmItems;for(const i of p.split('.')){it=l[+i];l=it&&it.sub}return it}
+cm.addEventListener('click',e=>{
+  const el=e.target.closest('.mi');if(!el)return;const it=itemAt(el.dataset.p);if(!it||it.dis)return;
+  if(it.sub){el.parentElement.querySelectorAll(':scope>.mi.open').forEach(x=>{if(x!==el)x.classList.remove('open')});el.classList.toggle('open');posSub(el);return}
+  if(it.del){confirmDel(el,it.del,it.fn,e);return}
+  if(it.keep){it.fn();if(cmBuild){cmItems=cmBuild();const sc=cm.scrollTop;cm.innerHTML=menuHTML(cmItems,'');cm.scrollTop=sc;
+    const ps=el.dataset.p.split('.');for(let i=1;i<ps.length;i++){const m=cm.querySelector(`.mi[data-p="${ps.slice(0,i).join('.')}"]`);if(m){m.classList.add('open');posSub(m)}}}return}
+  closeMenu();it.fn();
+});
+document.addEventListener('pointerdown',e=>{if(!cm.hidden&&!cm.contains(e.target)&&!pc.contains(e.target))closeMenu(true)},true);
+function openCtx(e){
+  hideTip();if(inlOpen)closeInline();
+  const p=rel(e),v=S.view;cmWorld={x:(p.x-v.x)/v.k,y:(p.y-v.y)/v.k};
+  const eh=e.target.closest&&e.target.closest('.eh'),g=e.target.closest&&e.target.closest('.tbl');
+  if(eh){select('');openEdge(+eh.dataset.r,p);return}
+  if(g&&!e.target.closest('.add')){const n=g.dataset.t,m=hitMode(n,cmWorld.y-S.pos[n].y);if(sel!==n||mode.k!==m.k||mode.j!==m.j)select(n,m);showMenu(m.k==='f'?fieldMenu:tableMenu,p);return}
+  select('');showMenu(canvasMenu,p);
+}
+function ctxForSelection(){
+  if(selE>=0&&emid[selE]){const v=S.view,m=emid[selE];openEdge(selE,{x:v.x+m.x*v.k,y:v.y+m.y*v.k+60});return}
+  if(!sel)return;const p=S.pos[sel],v=S.view,g=geo[sel];
+  const y=p.y+(mode.k==='f'?HH+mode.j*RH+RH:HH);showMenu(mode.k==='f'?fieldMenu:tableMenu,{x:v.x+(p.x+g.w*.5)*v.k,y:v.y+y*v.k});
+}
+const codeItem=()=>({t:'看程式碼',fn:()=>{const t=P.by[sel];gotoLine(mode.k==='f'&&t.fields[mode.j]?t.fields[mode.j].line:t.line)}});
+function fieldMenu(){
+  if(!M||mode.k!=='f')return null;const j=mode.j,f=M.fields[j];if(!f)return null;
+  const base=(f.type||'').replace(/\(.*/,'').toLowerCase();
+  const types=TYPES[S.db].flatMap(([g,l])=>[{gh:g},...l.map(sp=>({t:sp.replace('(n)','(長度)').replace('(p,s)','(位數,小數)'),on:sp.replace(/\(.*/,'')===base,fn:()=>{f.type=defaultType(sp);writeModel()}}))]);
+  const toggle=k=>()=>{f[k]=f[k]?0:1;writeModel()};
+  const ref=f.rel&&f.rel.to?f.rel.to+'.'+f.rel.col:'';
+  const refSub=[{t:'沒有外鍵',on:!ref,keep:1,fn:()=>{f.rel=null;f.fk=0;writeModel()}},{sep:1},
+    ...P.tables.map(t=>({t:t.name,on:!!f.rel&&f.rel.to===t.name,sub:t.fields.filter(x=>!(t.name===M.orig&&x.name===f.name)).map(x=>({t:x.name+(x.pk?'（PK）':''),on:ref===t.name+'.'+x.name,
+      fn:()=>{f.rel={op:(f.rel&&f.rel.op)||'>-',raw:t.name,to:t.name,col:x.name};f.fk=1;writeModel()}}))}))];
+  return [
+    {t:'編輯名稱',k:'Enter',fn:()=>openInline()},
+    {t:'型別：'+(f.type||'未設定'),sub:types},
+    {t:'屬性：'+(CH.filter(([k])=>f[k]).map(([,l])=>l).join('、')||'無'),sub:CH.map(([k,l])=>({t:l,on:!!f[k],keep:1,fn:toggle(k)}))},
+    {t:'預設值'+(f.def!=null?'：'+f.def:'…'),fn:()=>openInline('fD')},
+    {sep:1},
+    {t:'外鍵參照'+(ref?'：'+ref:''),sub:refSub},
+    {t:'關聯類型',dis:!f.rel,sub:OPS.map(([v,l])=>({t:l,on:!!f.rel&&f.rel.op===v,fn:()=>{f.rel.op=v;writeModel()}}))},
+    {sep:1},
+    {t:'在下方新增欄位',k:'A',fn:()=>addField(sel,j+1)},
+    {t:'上移',k:'Alt+↑',dis:j===0,fn:()=>moveField(-1)},
+    {t:'下移',k:'Alt+↓',dis:j===M.fields.length-1,fn:()=>moveField(1)},
+    codeItem(),
+    {t:'刪除欄位',k:'Delete',danger:1,del:'欄位「'+f.name+'」',fn:delSel}
+  ];
+}
+function tableMenu(){
+  if(!M)return null;const n=M.orig;
+  return [
+    {t:'重新命名',k:'Enter',fn:()=>openInline('tN')},
+    {t:'設定別名'+(M.alias?'：'+M.alias:'…'),fn:()=>openInline('tA')},
+    {t:'新增欄位',k:'A',fn:()=>addField(n)},
+    {t:'複製資料表',k:'Ctrl+D',fn:()=>dupTable(n)},
+    codeItem(),
+    {t:'刪除資料表',k:'Delete',danger:1,del:'資料表「'+n+'」',fn:()=>delTable(n)},
+    {sep:1},
+    {t:'開啟右側設定面板',k:'P',fn:openPanel}
+  ];
+}
+function edgeMenu(i){
+  const r=P.rels[i];if(!r)return null;
+  return [{gh:`${r.from}.${r.fromCol} → ${r.to}.${r.toCol}`},
+    ...OPS.map(([v,l])=>({t:`${r.from} ${l} ${r.to}`,on:r.op===v,fn:()=>setEdgeOp(i,v)})),
+    {sep:1},
+    {t:'選取外鍵欄位',fn:()=>{const t=P.by[r.from];select(r.from,{k:'f',j:t.fields.findIndex(x=>x.name===r.fromCol)})}},
+    {t:'刪除關聯',k:'Delete',danger:1,del:'這條關聯',fn:()=>delEdge(i)}];
+}
+function canvasMenu(){
+  return [
+    {t:'在這裡新增資料表',k:'N',fn:()=>newTable(cmWorld)},
+    {t:'自動排列',k:'L',fn:()=>$('bLayout').click()},
+    {t:'全部顯示',k:'F',fn:fit},
+    {sep:1},
+    {t:'匯出 SQL',k:'E',fn:()=>$('bSql').click()},
+    {t:'匯出圖片',k:'I',fn:()=>$('bImg').click()},
+    {sep:1},
+    {t:S.code?'隱藏程式碼':'顯示程式碼',k:'Ctrl+B',fn:()=>toggleCode()},
+    {t:'快捷鍵說明',k:'?',fn:()=>$('help').showModal()}
+  ];
+}
+
+/* ---------- edits ---------- */
+function newField(n){return{name:n,type:defaultType((TYPES[S.db].find(g=>g[1].some(x=>/^(int|integer)$/.test(x)))||TYPES[S.db][0])[1].find(x=>/^(int|integer)$/.test(x))||'integer'),pk:0,fk:0,nul:0,uq:0,ix:0,id:0,def:null,line:null,rel:null,com:''}}
+function addField(tn,at){
+  if(sel!==tn||!M){sel=tn;mode={k:'t'};buildModel()}if(!M)return;
+  let n='NewColumn',k=1;while(M.fields.some(f=>f.name===n))n='NewColumn'+(++k);
+  if(at==null)at=M.fields.length;M.fields.splice(at,0,newField(n));
+  mode={k:'f',j:at};writeModel();buildModel();render();if(panOpen)renderPanel();openInline('fN');
+}
+function moveField(d){
+  if(!M||mode.k!=='f')return;const j=mode.j,k=j+d;if(k<0||k>=M.fields.length)return;
+  [M.fields[j],M.fields[k]]=[M.fields[k],M.fields[j]];mode={k:'f',j:k};writeModel();buildModel();render();if(panOpen)renderPanel();
+}
+function newTable(at){
+  let n='NewTable',k=1;while(P.by[n])n='NewTable'+(++k);
+  const v=S.view;S.pos[n]=at?{x:Math.round(at.x/10)*10,y:Math.round(at.y/10)*10}:{x:Math.round((Math.max(120,(cv.clientWidth-390)/2)-100-v.x)/v.k/10)*10,y:Math.round((cv.clientHeight/3-v.y)/v.k/10)*10};
+  prevNames.push(n);
+  const it=newField('').type;
+  commit(ta.value.replace(/\s*$/,'')+`\n\n${n}\n-\n${S.opt.pk==='id'?'id':n+'ID'} PK ${it} IDENTITY\nName ${S.db==='lite'?'text':S.db==='ms'?'nvarchar(100)':'varchar(100)'}\n`);
+  select(n);openInline('tN');
+}
+$('bAdd').onclick=()=>newTable();
+/* history */
+const hist=[];let hi=-1,lastSnap=0,lastKind='',restoring=false;
+function snap(kind){
+  kind=kind||'text';if(restoring)return;
+  const c={s:ta.value,p:JSON.stringify(S.pos),e:JSON.stringify(S.es||{})},h=hist[hi];
+  if(h&&h.s===c.s&&h.p===c.p&&h.e===c.e)return;
+  const now=Date.now();hist.length=hi+1;
+  if(kind===lastKind&&(kind==='text'||kind==='nudge')&&now-lastSnap<700&&hi>0)hist[hi]=c;else{hist.push(c);hi++}
+  if(hist.length>200){hist.shift();hi--}lastSnap=now;lastKind=kind;btns();
+}
+function btns(){$('bUndo').disabled=hi<=0;$('bRedo').disabled=hi>=hist.length-1}
+function go(d){const j=hi+d;if(j<0||j>=hist.length)return;if(inlOpen)closeInline(true);closeMenu();hi=j;restoring=true;const keep=sel,km=mode,h=hist[hi];
+  S.pos=JSON.parse(h.p);S.es=JSON.parse(h.e);commit(h.s);render();restoring=false;lastSnap=0;lastKind='';btns();save();
+  if(keep&&P.by[keep])select(keep,km);else select('')}
+$('bUndo').onclick=()=>go(-1);$('bRedo').onclick=()=>go(1);
+function delTable(n){
+  const t=P.by[n];if(!t)return;const L=ta.value.split('\n');
+  for(const o of P.tables)if(o!==t)for(const f of o.fields)if(f.rel&&f.rel.to===t.name){const c=cloneF(f);c.rel=null;c.fk=0;L[f.line]=fieldLine(c)}
+  let a=t.line,z=t.end;if(a>0&&!L[a-1].trim())a--;else if(z+1<L.length&&!L[z+1].trim())z++;
+  L.splice(a,z-a+1);if(inlOpen)closeInline(true);sel='';M=null;commit(L.join('\n'));delete S.pos[t.name];select('');toast(`已刪除資料表 ${n}（Ctrl+Z 復原）`);
+}
+function delSel(){
+  if(!sel||!M)return;
+  if(mode.k==='f'&&M.fields[mode.j]){const n=M.fields[mode.j].name;if(inlOpen)closeInline(true);M.fields.splice(mode.j,1);
+    const j=Math.min(mode.j,M.fields.length-1);mode=j>=0?{k:'f',j}:{k:'t'};writeModel();buildModel();if(panOpen)renderPanel();render();toast(`已刪除欄位 ${n}（Ctrl+Z 復原）`)}
+  else delTable(sel);
+}
+function dupTable(n){
+  const t=P.by[n];if(!t)return;const L=ta.value.split('\n'),blk=L.slice(t.line,t.end+1);
+  let nn=n+'Copy',k=1;while(P.by[nn])nn=n+'Copy'+(++k);
+  blk[0]=nn+(t.com?' '+t.com:'');const p=S.pos[n];S.pos[nn]={x:p.x+40,y:p.y+40};prevNames.push(nn);
+  commit(ta.value.replace(/\s*$/,'')+'\n\n'+blk.join('\n')+'\n');select(nn);toast(`已複製為 ${nn}`);
+}
+function navField(d){
+  if(!M)return;const n=M.fields.length;if(!n)return;
+  const j=mode.k==='t'?(d>0?0:n-1):Math.max(0,Math.min(n-1,mode.j+d));select(sel,{k:'f',j});
+}
+function toggleCode(on){
+  S.code=on??!S.code;document.querySelector('main').classList.toggle('nocode',!S.code);{const b=$('bCode'),l=S.code?'隱藏程式碼':'顯示程式碼';b.setAttribute('aria-pressed',S.code);b.setAttribute('aria-label',l);b.dataset.tip=l}save();
+}
+$('bCode').onclick=()=>toggleCode();
+const _goto=gotoLine;gotoLine=i=>{if(!S.code)toggleCode(true);_goto(i)};
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return;
+  const a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
+  const mod=e.ctrlKey||e.metaKey,k=e.key,lk=k.toLowerCase();
+  if(!gm.hidden&&k!=='Escape')return;
+  if(mod&&(lk==='b'||k==='\\')){e.preventDefault();toggleCode();return}
+  if(mod&&lk==='s'){e.preventDefault();save();toast('已自動儲存在這個瀏覽器');return}
+  if(k==='Escape'){
+    if(!xm.hidden){closeX();bExp.focus();return}
+    if(!gm.hidden){closeG();bGear.focus();return}
+    if(!pc.hidden){closePc();return}
+    if(!cm.hidden){closeMenu();return}
+    if(typing){if(pan.contains(a))a.blur();return}
+    if(!epop.hidden){epop.hidden=true;return}
+    if(selE>=0){selE=-1;edges();return}
+    if(sel){mode.k==='f'?select(sel,{k:'t'}):select('')}return}
+  if(typing)return;
+  if(mod&&lk==='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
+  if(mod&&lk==='y'){e.preventDefault();go(1);return}
+  if(mod&&lk==='d'){e.preventDefault();if(sel)dupTable(sel);return}
+  if(e.altKey&&(k==='ArrowUp'||k==='ArrowDown')){if(sel&&mode.k==='f'){e.preventDefault();moveField(k==='ArrowUp'?-1:1)}return}
+  if((e.shiftKey&&k==='F10')||k==='ContextMenu'){e.preventDefault();ctxForSelection();return}
+  if(mod||e.altKey)return;
+  const t=sel&&P.by[sel];
+  const S2=(dx,dy)=>{e.preventDefault();const p=S.pos[sel];p.x+=dx;p.y+=dy;render();save();snap('nudge')};
+  switch(k){
+    case 'n':case 'N':e.preventDefault();newTable();break;
+    case 'a':case 'A':if(t){e.preventDefault();addField(sel,mode.k==='f'?mode.j+1:undefined)}break;
+    case 'p':case 'P':if(t){e.preventDefault();openPanel()}break;
+    case 'Delete':case 'Backspace':if(selE>=0){e.preventDefault();delEdge(selE)}else if(t){e.preventDefault();delSel()}break;
+    case 'Enter':case 'F2':
+      if(t){e.preventDefault();openInline()}
+      else if(selE>=0&&emid[selE]){e.preventDefault();const v=S.view,m=emid[selE];openEdge(selE,{x:v.x+m.x*v.k,y:v.y+m.y*v.k+60})}break;
+    case 'ArrowUp':case 'ArrowDown':if(t){e.preventDefault();e.shiftKey?S2(0,k==='ArrowUp'?-20:20):navField(k==='ArrowUp'?-1:1)}break;
+    case 'ArrowLeft':case 'ArrowRight':if(t&&e.shiftKey)S2(k==='ArrowLeft'?-20:20,0);break;
+    case 'f':case 'F':fit();break;
+    case 'l':case 'L':$('bLayout').click();break;
+    case '+':case '=':zc(1.2);break;
+    case '-':case '_':zc(1/1.2);break;
+    case '0':zoomAt(1,cv.clientWidth/2,cv.clientHeight/2);save();break;
+    case 'e':case 'E':$('bSql').click();break;
+    case 'i':case 'I':$('bImg').click();break;
+    case '?':$('help').showModal();break;
+  }
+});
+/* database switch */
+$('db').value=S.db;
+$('db').onchange=e=>{
+  const d=e.target.value;S.db=d;const L=ta.value.split('\n');let n=0;
+  for(const t of P.tables)for(const f of t.fields){const nt=convType(f.type,d);if(f.type&&nt!==f.type){const re=new RegExp('(\\s)'+f.type.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s|$)');L[f.line]=L[f.line].replace(re,'$1'+nt);n++}}
+  commit(L.join('\n'));save();if(sel){buildModel();if(panOpen)renderPanel();if(inlOpen)renderInline()}
+  toast(`已切換為 ${DBS[d]}`+(n?`，轉換了 ${n} 個欄位型別（Ctrl+Z 可復原）`:''));
+};
+
+/* ---------- boot ---------- */
+ta.value=S.src;
+const fresh=!Object.keys(S.pos).length;
+P=parse(S.src);prevNames=P.tables.map(t=>t.name).filter(n=>S.pos[n]);
+toggleCode(S.code!==false);update();applyView();
+if(fresh){autoLayout();render();requestAnimationFrame(fit)}
+if(document.fonts)document.fonts.ready.then(()=>{render()});
+applyOpts();hist.length=0;hi=-1;lastKind='';snap('init');
+}
+</script>
+</body>
+</html>
