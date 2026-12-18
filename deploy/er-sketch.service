@@ -1,0 +1,15 @@
+[Unit]
+Description=ER 圖速寫 static web editor
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/codex/sql_edit
+Environment=HOST=0.0.0.0
+Environment=PORT=18437
+ExecStart=/usr/bin/node /home/codex/sql_edit/scripts/serve.mjs /home/codex/sql_edit/public
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
