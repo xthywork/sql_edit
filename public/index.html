@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ER 圖速寫</title>
-<meta name="claude:search" content="一個用文字畫資料庫關聯圖（ER 圖）的網頁工具，類似 QuickDBD。左邊用簡單語法輸入資料表、欄位與關聯，右邊即時畫出可拖曳的資料表方塊與鴉爪符號連線。可以自動排列、縮放平移，並匯出 PostgreSQL、MySQL、SQL Server 的建表 SQL 或 PNG 圖片。">
+<meta name="description" content="一個用文字畫資料庫關聯圖（ER 圖）的網頁工具，類似 QuickDBD。左邊用簡單語法輸入資料表、欄位與關聯，右邊即時畫出可拖曳的資料表方塊與鴉爪符號連線。可以自動排列、縮放平移，並匯出 PostgreSQL、MySQL、SQL Server 的建表 SQL 或 PNG 圖片。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -728,7 +728,11 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
 $('bHelp').onclick=()=>$('help').showModal();
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
-async function copy(txt){try{await navigator.clipboard.writeText(txt);toast('已複製')}catch(e){toast('瀏覽器不允許複製，請手動選取')}}
+function copyLegacy(txt){const t=document.createElement('textarea');t.value=txt;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0';
+  const a=document.activeElement;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}t.remove();if(a&&a.focus)a.focus();return ok}
+async function copy(txt){
+  try{if(!navigator.clipboard)throw 0;await navigator.clipboard.writeText(txt);toast('已複製');return}catch(e){}
+  toast(copyLegacy(txt)?'已複製':'瀏覽器不允許複製，請手動選取')}
 
 /* ---------- SQL ---------- */
 const DBS={pg:'PostgreSQL',my:'MySQL',ms:'SQL Server',lite:'SQLite'};
@@ -813,7 +817,13 @@ const xm=$('xm'),bExp=$('bExp');
 function closeX(){xm.hidden=true;bExp.setAttribute('aria-expanded','false')}
 bExp.onclick=()=>{if(xm.hidden){xm.hidden=false;bExp.setAttribute('aria-expanded','true');hideTip()}else closeX()};
 let DL=null;
+/* 一般瀏覽器：用 Blob + <a download> 下載 */
+const BrowserDL={save({filename,data}){return new Promise((res,rej)=>{try{
+  const blob=data instanceof Blob?data:new Blob([data],{type:/\.svg$/.test(filename)?'image/svg+xml':/\.json$/.test(filename)?'application/json':'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);res()}catch(e){rej({code:'unavailable'})}})}};
 (async()=>{try{if(window.claude&&claude.use)DL=await claude.use('downloads')}catch(e){DL=null}
+  if(!DL)DL=BrowserDL;
   if(DL){document.querySelectorAll('#xm [data-dl]').forEach(b=>b.hidden=false);$('bSaveProj').hidden=false}})();
 function dlSave(filename,data){
   if(!DL)return;
@@ -823,7 +833,7 @@ function dlSave(filename,data){
     else{toast('這裡無法下載，請改用複製');if(c==='unavailable'||c==='not_granted'||c==='capability_disabled'||c==='capability_removed')document.querySelectorAll('#xm [data-dl]').forEach(b=>b.hidden=true)}});
 }
 function dl(f){
-  if(f==='sql'){dlSave(`schema-${({pg:'postgresql',my:'mysql',ms:'sqlserver',lite:'sqlite'})[S.db]}.txt`,sql(S.db));return}
+  if(f==='sql'){dlSave(`schema-${({pg:'postgresql',my:'mysql',ms:'sqlserver',lite:'sqlite'})[S.db]}${DL===BrowserDL?'.sql':'.txt'}`,sql(S.db));return}
   if(f==='svg'){dlSave('er-diagram.svg',snapshot(S.opt.trans).txt);return}
   rasterize(cn=>{if(!cn){toast('無法產生圖片');return}cn.toBlob(b=>{if(b)dlSave('er-diagram.'+f,b);else toast('無法產生圖片')},f==='jpg'?'image/jpeg':'image/png',.92)},f);
 }

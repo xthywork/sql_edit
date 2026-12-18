@@ -1,0 +1,11 @@
+{
+  "name": "er-sketch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ER 圖速寫：用文字畫資料庫關聯圖並匯出建表 SQL 的靜態網頁工具",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
