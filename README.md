@@ -29,11 +29,11 @@ CustomerID integer FK >- Customer.CustomerID
 
 ## 本機執行
 
-需要 Node.js 18 以上，沒有其他相依套件。
+需要 Python 3.8 以上，只用標準函式庫，不需安裝任何套件。
 
 ```bash
-npm start                      # 預設 http://0.0.0.0:18437/
-PORT=8080 HOST=127.0.0.1 npm start
+python3 scripts/serve.py                         # 預設 http://0.0.0.0:18437/
+PORT=8080 HOST=127.0.0.1 python3 scripts/serve.py
 ```
 
 也可以直接用瀏覽器開啟 `public/index.html`。
