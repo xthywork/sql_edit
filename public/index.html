@@ -756,7 +756,12 @@ svg.addEventListener('dblclick',e=>{
   const n=g.dataset.t,r=rel(e),m=hitMode(n,(r.y-S.view.y)/S.view.k-S.pos[n].y);
   if(sel!==n||mode.k!==m.k||mode.j!==m.j)select(n,m);openInline(partAt(n,m,(r.x-S.view.x)/S.view.k-S.pos[n].x));
 });
-svg.addEventListener('mouseover',e=>{const g=e.target.closest('.tbl'),n=g?g.dataset.t:'';if(n!==hot){hot=n;tg.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('hot',x.dataset.t===n));if(!drag)edges()}});
+function hover(el){const g=el.closest('.tbl'),n=g?g.dataset.t:'';if(n!==hot){hot=n;tg.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('hot',x.dataset.t===n));if(!drag)edges()}}
+/* 按 Esc 後，滑鼠沒移動前不套用 hover，否則游標停在資料表上時關聯線會一直亮著 */
+let mouseAt='',hoverOffAt=null;
+document.addEventListener('mousemove',e=>{mouseAt=e.clientX+','+e.clientY},true);
+svg.addEventListener('mouseover',e=>{if(hoverOffAt===null)hover(e.target)});
+svg.addEventListener('mousemove',e=>{if(hoverOffAt!==null&&mouseAt!==hoverOffAt){hoverOffAt=null;hover(e.target)}});
 const zc=f=>{zoomAt(S.view.k*f,cv.clientWidth/2,cv.clientHeight/2);save()};
 $('zIn').onclick=()=>zc(1.2);$('zl').onclick=()=>{zoomAt(1,cv.clientWidth/2,cv.clientHeight/2);save()};$('zOut').onclick=()=>zc(1/1.2);
 $('bFit').onclick=fit;
@@ -1438,7 +1443,7 @@ const _goto=gotoLine;gotoLine=i=>{if(!S.code)toggleCode(true);_goto(i)};
 document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return;
   const a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
-  const mod=e.ctrlKey||e.metaKey,k=e.key,lk=k.toLowerCase();
+  const mod=e.ctrlKey||e.metaKey,k=e.code==='Escape'?'Escape':e.key,lk=k.toLowerCase();
   if(!gm.hidden&&k!=='Escape')return;
   if(mod&&(lk==='b'||k==='\\')){e.preventDefault();toggleCode();return}
   if(mod&&lk==='s'){e.preventDefault();save();toast('已自動儲存在這個瀏覽器');return}
@@ -1448,11 +1453,11 @@ document.addEventListener('keydown',e=>{
     if(!pc.hidden){closePc();return}
     if(!cm.hidden){closeMenu();return}
     /* 中文輸入法組字中的 Esc 是取消組字，不是取消選取 */
-    if(e.isComposing||e.keyCode===229)return;
+    if(typing&&e.isComposing)return;
     /* 一次就取消選取；面板裡的輸入框先失焦，左側程式碼保留游標 */
     if(typing&&a!==ta)a.blur();
-    if(!epop.hidden||selE>=0){epop.hidden=true;selE=-1;edges()}
-    if(sel)select('');return}
+    hot='';hoverOffAt=mouseAt;
+    epop.hidden=true;select('');return}
   if(typing)return;
   if(mod&&lk==='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
   if(mod&&lk==='y'){e.preventDefault();go(1);return}
