@@ -770,6 +770,9 @@ svg.addEventListener('dblclick',e=>{
    直到滑鼠移出它或點它；否則看起來就像還在選取中 */
 let muted='';
 function setHot(n){if(n!==hot){hot=n;tg.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('hot',x.dataset.t===n));if(!drag)edges()}}
+let mouse=[-1,-1];document.addEventListener('mousemove',e=>{mouse=[e.clientX,e.clientY]},true);
+/* 面板關閉後才判斷：游標原本在面板上時，底下可能露出一張資料表 */
+function muteUnderCursor(){const el=document.elementFromPoint(...mouse),g=el&&el.closest('.tbl');unmute();if(g){muted=g.dataset.t;g.classList.add('muted')}}
 function unmute(){muted='';tg.querySelectorAll('.muted').forEach(x=>x.classList.remove('muted'))}
 svg.addEventListener('mouseover',e=>{const g=e.target.closest('.tbl'),n=g?g.dataset.t:'';if(n&&n===muted)return;if(muted)unmute();setHot(n)});
 svg.addEventListener('mouseleave',()=>{unmute();setHot('')});
@@ -1468,8 +1471,7 @@ document.addEventListener('keydown',e=>{
     if(typing&&e.isComposing)return;
     /* 一次就取消選取；面板裡的輸入框先失焦，左側程式碼保留游標 */
     if(typing&&a!==ta)a.blur();
-    muted=hot;hot='';
-    epop.hidden=true;select('');return}
+    hot='';epop.hidden=true;select('');muteUnderCursor();return}
   if(typing)return;
   if(mod&&lk==='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
   if(mod&&lk==='y'){e.preventDefault();go(1);return}
