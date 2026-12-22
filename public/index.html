@@ -296,7 +296,7 @@ select.btn{padding-right:8px}
 <tr><td>P</td><td>開啟右側設定面板</td></tr>
 <tr><td>Alt+↑ / Alt+↓</td><td>上移 / 下移選取的欄位</td></tr>
 <tr><td>Shift+F10</td><td>開啟選取項目的右鍵選單</td></tr>
-<tr><td>Esc</td><td>關閉選單 / 取消直接編輯 → 回到資料表 → 取消選取</td></tr>
+<tr><td>Esc</td><td>關閉開啟中的選單或確認框；沒有的話直接取消選取</td></tr>
 <tr><td>F / L</td><td>全部顯示 / 自動排列</td></tr>
 <tr><td>+ / − / 0</td><td>放大 / 縮小 / 100%</td></tr>
 <tr><td>E / I</td><td>匯出 SQL / 匯出圖片</td></tr>
@@ -1090,7 +1090,7 @@ function renderPanel(){
   }
   const j=mode.j,f=M.fields[j],cur=f.rel&&f.rel.to?f.rel.to+'.'+f.rel.col:'';
   const refs=P.tables.flatMap(t=>t.fields.map(x=>t.name+'.'+x.name)).filter(v=>v!==M.orig+'.'+f.name);
-  pan.innerHTML=`<div class="ph"><button class="btn bk" id="pB" aria-label="回到資料表" data-tip="回到資料表" data-kbd="Esc">‹</button><span class="lb">${esc(M.name)} 的欄位</span><span style="flex:1"></span><button class="btn" id="pC" aria-label="關閉" data-tip="關閉面板">×</button></div>
+  pan.innerHTML=`<div class="ph"><button class="btn bk" id="pB" aria-label="回到資料表" data-tip="回到資料表">‹</button><span class="lb">${esc(M.name)} 的欄位</span><span style="flex:1"></span><button class="btn" id="pC" aria-label="關閉" data-tip="關閉面板">×</button></div>
   <div id="pf"><div class="fc" data-j="${j}">
     <label class="lab">欄位名稱<input class="fN" value="${esc(f.name)}"></label>
     <label class="lab">中文註解（選填）<input class="fNote" value="${esc(noteOf(f.com))}" placeholder="例如 客戶姓名"></label>
@@ -1447,10 +1447,12 @@ document.addEventListener('keydown',e=>{
     if(!gm.hidden){closeG();bGear.focus();return}
     if(!pc.hidden){closePc();return}
     if(!cm.hidden){closeMenu();return}
-    if(typing){if(pan.contains(a))a.blur();return}
-    if(!epop.hidden){epop.hidden=true;return}
-    if(selE>=0){selE=-1;edges();return}
-    if(sel){mode.k==='f'?select(sel,{k:'t'}):select('')}return}
+    /* 中文輸入法組字中的 Esc 是取消組字，不是取消選取 */
+    if(e.isComposing||e.keyCode===229)return;
+    /* 一次就取消選取；面板裡的輸入框先失焦，左側程式碼保留游標 */
+    if(typing&&a!==ta)a.blur();
+    if(!epop.hidden||selE>=0){epop.hidden=true;selE=-1;edges()}
+    if(sel)select('');return}
   if(typing)return;
   if(mod&&lk==='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
   if(mod&&lk==='y'){e.preventDefault();go(1);return}
