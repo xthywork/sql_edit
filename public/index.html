@@ -146,6 +146,7 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 .e.hot{stroke:var(--acc);stroke-width:2.2}
 .mk{fill:none;stroke:var(--mute);stroke-width:1.4}.mk.hot{stroke:var(--acc);stroke-width:2}
 .mc{fill:var(--bg);stroke:var(--mute);stroke-width:1.4}.mc.hot{stroke:var(--acc)}
+.card{pointer-events:none}.card rect{fill:var(--card);stroke:var(--acc);stroke-width:1.5}.card text{fill:var(--acc);font:600 11px "JetBrains Mono",monospace}
 #zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;align-items:center}
 #zoom .btn{width:40px;padding:0;height:40px;font-size:18px}#zoom .btn.w{width:auto;padding:0 12px;font-size:14px}
 #zl{font:12px var(--mono);color:var(--mute);min-width:44px;text-align:center}
@@ -221,7 +222,7 @@ kbd{font:600 11px var(--mono);border:1px solid var(--line);border-bottom-width:2
   <button id="bCode" aria-pressed="true" aria-label="隱藏程式碼" data-tip="隱藏程式碼" data-kbd="Ctrl+B"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div id="fg" hidden></div>
   <div id="ctb"><button class="btn pri" id="bAdd" data-tip="新增資料表" data-kbd="N">＋ 新增資料表</button><button class="btn ic" id="bUndo" aria-label="復原" data-tip="復原" data-kbd="Ctrl+Z">↶</button><button class="btn ic" id="bRedo" aria-label="重做" data-tip="重做" data-kbd="Ctrl+Shift+Z">↷</button></div>
-  <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="vp"><g id="eg"></g><g id="tg"></g><path id="tmp" class="e hot" d=""/><path id="dropl" d=""/></g></svg>
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="vp"><g id="eg"></g><g id="tg"></g><g id="lg"></g><path id="tmp" class="e hot" d=""/><path id="dropl" d=""/></g></svg>
   <div id="zoom"><button class="btn w" id="bLayout" data-tip="自動排列" data-kbd="L">排列</button><button class="btn w" id="bFit" data-tip="全部顯示" data-kbd="F">全部</button><button class="btn" id="zOut" aria-label="縮小" data-tip="縮小" data-kbd="−">−</button><button id="zl" data-tip="縮放回 100%" data-kbd="0">100%</button><button class="btn" id="zIn" aria-label="放大" data-tip="放大" data-kbd="+">+</button></div>
   <aside id="pan" hidden aria-label="資料表編輯"></aside>
   <div id="epop" hidden><select class="btn" id="eOp" aria-label="關聯類型"></select><button class="btn ic danger" id="eDel" aria-label="刪除關聯" data-tip="刪除關聯（Shift+點擊跳過確認）" data-kbd="Delete"></button></div>
@@ -296,6 +297,7 @@ select.btn{padding-right:8px}
 <tr><td>P</td><td>開啟右側設定面板</td></tr>
 <tr><td>Alt+↑ / Alt+↓</td><td>上移 / 下移選取的欄位</td></tr>
 <tr><td>Shift+F10</td><td>開啟選取項目的右鍵選單</td></tr>
+<tr><td>點關聯線</td><td>顯示兩端的多重性（0..1、1..* 等）；再點一次開啟編輯</td></tr>
 <tr><td>Esc</td><td>關閉開啟中的選單或確認框；沒有的話直接取消選取</td></tr>
 <tr><td>F / L</td><td>全部顯示 / 自動排列</td></tr>
 <tr><td>+ / − / 0</td><td>放大 / 縮小 / 100%</td></tr>
@@ -512,6 +514,8 @@ function render(){
   for(const r of P.rels)if(sel&&(r.from===sel||r.to===sel)){
     near.add(r.from).add(r.to);linked.add(r.from+'.'+r.fromCol).add(r.to+'.'+r.toCol);
   }
+  const se=P.rels[selE];
+  if(se)linked.add(se.from+'.'+se.fromCol).add(se.to+'.'+se.toCol);
   for(const t of P.tables){
     const g=geo[t.name]=measure(t),p=S.pos[t.name]||(S.pos[t.name]={x:0,y:0}),w=g.w;
     /* 被截斷的註解，滑鼠移上去顯示全文 */
@@ -559,8 +563,12 @@ function autoSides(A,B){
   if(A!==B&&b.x+gb.w+30<a.x)return[-1,1];
   return[1,1];
 }
+/* 多重性標籤，放在欄位外側、連線上方；內容與線端符號一致 */
+function card(x,y,d,many,opt){
+  return `<g class="card" transform="translate(${x+d*23},${y-17})"><rect x="-18" y="-8.5" width="36" height="17" rx="8.5"/><text y="4" text-anchor="middle">${opt?0:1}..${many?'*':1}</text></g>`;
+}
 function edges(){
-  let h='';emid=[];
+  let h='',labels='';emid=[];
   P.rels.forEach((r,ri)=>{
     const A=P.by[r.from],B=P.by[r.to],a=S.pos[A.name],b=S.pos[B.name],ga=geo[A.name],gb=geo[B.name];
     if(!a||!b||!ga||!gb)return;
@@ -586,8 +594,9 @@ function edges(){
     h+=`<path class="e ${cls}" d="${pd}"/>`;
     h+=mark(x1,y1,d1,r.lm,r.lo,cls)+mark(x2,y2,d2,r.rm,r.ro,cls);
     h+=`<path class="eh" data-r="${ri}" d="${pd}"/>`;
+    if(selE===ri)labels=card(x1,y1,d1,r.lm,r.lo)+card(x2,y2,d2,r.rm,r.ro);
   });
-  eg.innerHTML=h;
+  eg.innerHTML=h;$('lg').innerHTML=labels;
 }
 function applyView(){
   const v=S.view;vp.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);
@@ -698,7 +707,7 @@ const up=e=>{pts.delete(e.pointerId);clearTimeout(lpT);try{
     if(w&&w.k===m.k&&(m.k==='t'||w.j===m.j))openInline(partAt(drag.n,m,drag.wx));else select(drag.n,m)}
   if(drag&&drag.type==='t'&&drag.fj>=0&&drag.mv&&e.type==='pointerup')dropField();
   if(drag&&drag.type==='t'&&drag.fj<0&&drag.mv&&e.type==='pointerup')snap('pos');
-  if(drag&&drag.type==='edge'&&e.type==='pointerup'){select('');openEdge(drag.i,drag.p)}
+  if(drag&&drag.type==='edge'&&e.type==='pointerup'){if(drag.was)openEdge(drag.i,drag.p);else selectEdge(drag.i)}
   if(drag&&drag.type==='pan'&&!drag.mv&&e.type==='pointerup')select('');
   }finally{
   clearFieldDrag();svg.classList.remove('linking');$('tmp').setAttribute('d','');
@@ -866,7 +875,7 @@ $('cpSql').onclick=()=>copy($('sqlOut').value);
 /* ---------- image ---------- */
 let svgText='',pngBlob=null;
 function snapshot(noBg){
-  const keep=sel;sel='';hot='';render();
+  const keep=sel,keepE=selE;sel='';selE=-1;hot='';render();
   const b=bounds(),pad=30,W=Math.ceil(b.w+pad*2),H=Math.ceil(b.h+pad*2);
   const c=svg.cloneNode(true),src=svg.querySelectorAll('*'),dst=c.querySelectorAll('*');
   src.forEach((el,i)=>{const s=getComputedStyle(el);dst[i].removeAttribute('class');
@@ -876,7 +885,7 @@ function snapshot(noBg){
   const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
   bg.setAttribute('width',W);bg.setAttribute('height',H);bg.setAttribute('style','fill:'+getComputedStyle(cv).backgroundColor);
   if(!noBg)c.insertBefore(bg,c.firstChild);
-  sel=keep;render();
+  sel=keep;selE=keepE;render();
   return {txt:new XMLSerializer().serializeToString(c),W,H};
 }
 function rasterize(cb,fmt){const {txt,W,H}=snapshot(S.opt.trans&&fmt!=='jpg');svgText=txt;const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(txt),img=new Image();
@@ -1048,9 +1057,9 @@ document.addEventListener('pointerdown',e=>{if(!pc.hidden&&!pc.contains(e.target
 /* ---------- edge ---------- */
 const OPS=[['>-','多對一'],['>-0','多對一（可選）'],['-<','一對多'],['0-<','一對多（可選）'],['-','一對一'],['-0','一對一（可選）'],['>-<','多對多']];
 let edgeR=null;
-function selectEdge(i){select('');selE=i;edges()}
+function selectEdge(i){select('');selE=i;render()}
 function openEdge(i,p){
-  const r=P.rels[i];if(!r)return;selE=i;edges();edgeR={t:r.from,f:r.fromCol};
+  const r=P.rels[i];if(!r)return;selE=i;render();edgeR={t:r.from,f:r.fromCol};
   const ops=OPS.some(o=>o[0]===r.op)?OPS:[[r.op,r.op],...OPS];
   $('eOp').innerHTML=ops.map(([v,l])=>`<option value="${esc(v)}"${v===r.op?' selected':''}>${esc(r.from)} ${esc(l)} ${esc(r.to)}</option>`).join('');
   epop.hidden=false;epop.style.left=Math.max(8,Math.min(p.x-120,cv.clientWidth-330))+'px';epop.style.top=Math.max(8,p.y-60)+'px';
