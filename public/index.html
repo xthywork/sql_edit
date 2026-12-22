@@ -550,7 +550,8 @@ function edges(){
     let c1,c2;
     if(d1===d2){c1=c2=d1>0?Math.max(s1,s2)+40:Math.min(s1,s2)-40}
     else{const c=Math.max(40,Math.abs(s2-s1)/2);c1=s1+d1*c;c2=s2+d2*c}
-    const cls=(hot&&(hot===r.from||hot===r.to))||selE===ri?'hot':'';
+    /* 滑鼠移上去或選取中的資料表，它的關聯線都要亮起 */
+    const cls=[hot,sel].some(n=>n&&(n===r.from||n===r.to))||selE===ri?'hot':'';
     emid[ri]={x:(s1+s2)/2,y:(y1+y2)/2};
     let pd;
     if(S.opt.route==='line')pd=`M${x1},${y1}H${s1}L${s2},${y2}H${x2}`;
@@ -837,7 +838,7 @@ $('cpSql').onclick=()=>copy($('sqlOut').value);
 /* ---------- image ---------- */
 let svgText='',pngBlob=null;
 function snapshot(noBg){
-  hot='';tg.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot'));edges();
+  const keep=sel;sel='';hot='';render();
   const b=bounds(),pad=30,W=Math.ceil(b.w+pad*2),H=Math.ceil(b.h+pad*2);
   const c=svg.cloneNode(true),src=svg.querySelectorAll('*'),dst=c.querySelectorAll('*');
   src.forEach((el,i)=>{const s=getComputedStyle(el);dst[i].removeAttribute('class');
@@ -847,6 +848,7 @@ function snapshot(noBg){
   const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
   bg.setAttribute('width',W);bg.setAttribute('height',H);bg.setAttribute('style','fill:'+getComputedStyle(cv).backgroundColor);
   if(!noBg)c.insertBefore(bg,c.firstChild);
+  sel=keep;render();
   return {txt:new XMLSerializer().serializeToString(c),W,H};
 }
 function rasterize(cb,fmt){const {txt,W,H}=snapshot(S.opt.trans&&fmt!=='jpg');svgText=txt;const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(txt),img=new Image();
