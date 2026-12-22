@@ -139,6 +139,7 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 .hz{fill:transparent}
 .add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:#fff;stroke-width:2}
 .tbl:hover .add,.tbl.sel .add{opacity:1}.add:hover circle{fill:var(--ink)}
+.tbl.muted:not(.sel) .add,.tbl.muted:not(.sel) .cn{opacity:0}
 .cn{fill:var(--card);stroke:var(--acc);stroke-width:1.5;opacity:0;cursor:crosshair}.tbl:hover .cn,.tbl.sel .cn,.linking .cn{opacity:1}
 #tmp{pointer-events:none}
 .eh{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
@@ -521,7 +522,7 @@ function render(){
     /* 被截斷的註解，滑鼠移上去顯示全文 */
     const full=(shown,c)=>shown===noteOf(c)?'':` data-tip="${esc(noteOf(c))}"`;
     let dots='';
-    h+=`<g class="tbl${sel===t.name?' sel':near.has(t.name)?' near':''}" data-t="${esc(t.name)}" transform="translate(${p.x},${p.y})">`+
+    h+=`<g class="tbl${sel===t.name?' sel':near.has(t.name)?' near':''}${muted===t.name?' muted':''}" data-t="${esc(t.name)}" transform="translate(${p.x},${p.y})">`+
       `<rect class="tb" width="${w}" height="${g.h}" rx="6"/>`+
       `<path class="th" d="M0,6a6,6 0 0 1 6,-6h${w-12}a6,6 0 0 1 6,6v${HH-6}h${-w}z"/>`+
       `<text class="tn" x="12" y="22">${esc(t.name)}${t.alias?`<tspan class="ta"> as ${esc(t.alias)}</tspan>`:''}${g.tn?`<tspan class="tnt" dx="10"${full(g.tn,t.com)}>${esc(g.tn)}</tspan>`:''}</text>`+
@@ -765,12 +766,14 @@ svg.addEventListener('dblclick',e=>{
   const n=g.dataset.t,r=rel(e),m=hitMode(n,(r.y-S.view.y)/S.view.k-S.pos[n].y);
   if(sel!==n||mode.k!==m.k||mode.j!==m.j)select(n,m);openInline(partAt(n,m,(r.x-S.view.x)/S.view.k-S.pos[n].x));
 });
-function hover(el){const g=el.closest('.tbl'),n=g?g.dataset.t:'';if(n!==hot){hot=n;tg.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('hot',x.dataset.t===n));if(!drag)edges()}}
-/* 按 Esc 後，滑鼠沒移動前不套用 hover，否則游標停在資料表上時關聯線會一直亮著 */
-let mouseAt='',hoverOffAt=null;
-document.addEventListener('mousemove',e=>{mouseAt=e.clientX+','+e.clientY},true);
-svg.addEventListener('mouseover',e=>{if(hoverOffAt===null)hover(e.target)});
-svg.addEventListener('mousemove',e=>{if(hoverOffAt!==null&&mouseAt!==hoverOffAt){hoverOffAt=null;hover(e.target)}});
+/* 按 Esc 後，游標下的資料表不顯示任何 hover 效果（亮線、連接點、＋），
+   直到滑鼠移出它或點它；否則看起來就像還在選取中 */
+let muted='';
+function setHot(n){if(n!==hot){hot=n;tg.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('hot',x.dataset.t===n));if(!drag)edges()}}
+function unmute(){muted='';tg.querySelectorAll('.muted').forEach(x=>x.classList.remove('muted'))}
+svg.addEventListener('mouseover',e=>{const g=e.target.closest('.tbl'),n=g?g.dataset.t:'';if(n&&n===muted)return;if(muted)unmute();setHot(n)});
+svg.addEventListener('mouseleave',()=>{unmute();setHot('')});
+svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.tbl');if(muted){unmute();if(g)setHot(g.dataset.t)}},true);
 const zc=f=>{zoomAt(S.view.k*f,cv.clientWidth/2,cv.clientHeight/2);save()};
 $('zIn').onclick=()=>zc(1.2);$('zl').onclick=()=>{zoomAt(1,cv.clientWidth/2,cv.clientHeight/2);save()};$('zOut').onclick=()=>zc(1/1.2);
 $('bFit').onclick=fit;
@@ -1465,7 +1468,7 @@ document.addEventListener('keydown',e=>{
     if(typing&&e.isComposing)return;
     /* 一次就取消選取；面板裡的輸入框先失焦，左側程式碼保留游標 */
     if(typing&&a!==ta)a.blur();
-    hot='';hoverOffAt=mouseAt;
+    muted=hot;hot='';
     epop.hidden=true;select('');return}
   if(typing)return;
   if(mod&&lk==='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
