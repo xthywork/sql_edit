@@ -119,6 +119,7 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 .rl{stroke:var(--line);stroke-width:1;opacity:.6}
 .fn{fill:var(--ink);font:400 13px Inter,sans-serif}.fn.p{font-weight:600}
 .ft{fill:var(--mute);font:400 12px "JetBrains Mono",monospace}
+.nt{fill:var(--mute);font:400 12px Inter,sans-serif}.tnt{fill:#fff;opacity:.8;font:400 12px Inter,sans-serif}
 .ky{fill:var(--acc);font:600 10px Inter,sans-serif}.ky.f{fill:var(--mute)}
 .tbl{cursor:move}
 .tbl.hot .tb,.tbl.sel .tb{stroke:var(--acc);stroke-width:2}
@@ -156,7 +157,7 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 #pan .ph .lb{font:700 16px "Inter Tight",Inter,sans-serif}
 #pan .ph .bk{font-size:20px}
 .fl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:6px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 6px;cursor:pointer;font-size:14px}
-.fl:hover{background:var(--alt)}.fl b{font-size:10px;color:var(--mute)}.fl b.k{color:var(--acc)}.fl i{font:normal 12px var(--mono);color:var(--mute)}
+.fl:hover{background:var(--alt)}.fl small{color:var(--mute);font-size:12px;margin-left:4px}.fl b{font-size:10px;color:var(--mute)}.fl b.k{color:var(--acc)}.fl i{font:normal 12px var(--mono);color:var(--mute)}
 .fc .r{flex-wrap:wrap}
 #pan .pb{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
 .danger{color:var(--red)!important}
@@ -265,7 +266,7 @@ select.btn{padding-right:8px}
 <tr><td>- 表.欄</td><td>一對一</td></tr>
 <tr><td>&gt;-&lt; 表.欄</td><td>多對多</td></tr>
 <tr><td>0</td><td>在 - 旁加 0 表示可選，例如 <code>&gt;-0</code>、<code>0-</code></td></tr>
-<tr><td># 註解</td><td>井號後面的文字會被忽略</td></tr>
+<tr><td># 註解</td><td>寫在資料表名稱或欄位後面（# 前要空一格），會顯示在圖上並匯出到 SQL；單獨一行的註解不會顯示</td></tr>
 </table>
 <h3 style="font:700 17px 'Inter Tight',Inter,sans-serif;margin:22px 0 8px">快捷鍵</h3>
 <p class="note" style="margin:0 0 8px">Mac 請用 ⌘ 取代 Ctrl。在輸入框裡打字時，單鍵快捷鍵不會觸發。</p>
@@ -305,6 +306,7 @@ select.btn{padding-right:8px}
 <label class="lab">連線樣式<select id="oRoute"><option value="curve">曲線</option><option value="ortho">直角折線</option><option value="line">直線</option></select></label>
 <label class="sw"><span>顯示網格</span><input type="checkbox" id="oGrid"></label>
 <label class="sw"><span>顯示欄位型別</span><input type="checkbox" id="oTypes"></label>
+<label class="sw"><span>顯示中文註解</span><input type="checkbox" id="oNotes"></label>
 </section>
 <section data-sec="edit" hidden><h3>編輯</h3>
 <label class="lab">資料庫<select id="db" aria-label="資料庫種類"><option value="pg">PostgreSQL</option><option value="my">MySQL</option><option value="ms">SQL Server</option><option value="lite">SQLite</option></select></label>
@@ -338,23 +340,23 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const SAMPLE=`# 用文字描述資料表，右邊會即時畫出 ER 圖
 # 關係：>- 多對一、-< 一對多、- 一對一、>-< 多對多
 
-Customer
+Customer # 客戶
 -
-CustomerID PK integer IDENTITY
-Name varchar(100)
-Email varchar(200) UNIQUE
-Phone varchar(30) NULL
-CreatedAt timestamp default=now()
+CustomerID PK integer IDENTITY # 客戶編號
+Name varchar(100) # 客戶姓名
+Email varchar(200) UNIQUE # 電子郵件
+Phone varchar(30) NULL # 聯絡電話
+CreatedAt timestamp default=now() # 建立時間
 
-Order as o
+Order as o # 訂單
 -
-OrderID PK integer IDENTITY
-CustomerID integer FK >- Customer.CustomerID
-OrderDate timestamp
-Status varchar(20) default='pending' INDEX
-Total numeric(10,2)
+OrderID PK integer IDENTITY # 訂單編號
+CustomerID integer FK >- Customer.CustomerID # 下單客戶
+OrderDate timestamp # 下單時間
+Status varchar(20) default='pending' INDEX # 訂單狀態
+Total numeric(10,2) # 總金額
 
-OrderLine
+OrderLine # 訂單明細
 -
 OrderLineID PK integer IDENTITY
 OrderID integer FK >- o.OrderID
@@ -452,7 +454,7 @@ function hlLine(raw,k,bad){
 }
 
 /* ---------- state ---------- */
-let LH=22;const OD={route:'curve',grid:true,types:true,snap:true,font:'m',pk:'TableID',scale:'2',trans:false};
+let LH=22;const OD={route:'curve',grid:true,types:true,snap:true,font:'m',pk:'TableID',scale:'2',trans:false,notes:true};
 let S={src:SAMPLE,pos:{},view:{x:40,y:40,k:1},db:'pg',code:true},P=null,geo={},prevNames=[];
 try{const s=JSON.parse(localStorage.getItem('erd.v1'));if(s&&typeof s.src==='string')S=Object.assign(S,s)}catch(e){}
 S.opt=Object.assign({},OD,S.opt||{});
@@ -465,21 +467,38 @@ const HH=34,RH=26,KW=30;
 const FT='700 14px "Inter Tight",Inter,sans-serif',FN='600 13px Inter,sans-serif',FY='12px "JetBrains Mono",monospace';
 const typeLabel=f=>(f.type||'')+(f.nul?'?':'');
 
-function measure(t){
-  let w=tw(t.name,FT)+28+(t.alias?tw(' as '+t.alias,'12px Inter')+4:0);
-  for(const f of t.fields)w=Math.max(w,KW+tw(f.name,FN)+(S.opt.types?22+tw(typeLabel(f),FY)+12:16));
-  return {w:Math.ceil(Math.max(170,w)),h:HH+Math.max(1,t.fields.length)*RH}
+/* 註解存成原始的「# 文字」，這兩個函式負責互轉 */
+const noteOf=c=>(c||'').replace(/^#\s*/,'').trim();
+const toCom=v=>v.trim()?'# '+v.trim():'';
+const FC='400 12px Inter,sans-serif',NOTE_MAX=220;
+function clip(s,max){
+  if(tw(s,FC)<=max)return s;
+  const a=[...s];while(a.length&&tw(a.join('')+'…',FC)>max)a.pop();
+  return a.join('')+'…';
 }
-
+function measure(t){
+  const note=c=>S.opt.notes?clip(noteOf(c),NOTE_MAX):'';
+  const tn=note(t.com),notes=t.fields.map(f=>note(f.com));
+  /* 有註解的欄位對齊在同一欄（最長欄位名稱之後） */
+  const nameW=Math.max(0,...t.fields.map(f=>tw(f.name,FN)));
+  let w=tw(t.name,FT)+28+(t.alias?tw(' as '+t.alias,'12px Inter')+4:0)+(tn?tw(tn,FC)+10:0);
+  t.fields.forEach((f,j)=>{
+    const lead=notes[j]?nameW+14+tw(notes[j],FC):tw(f.name,FN);
+    w=Math.max(w,KW+lead+(S.opt.types?22+tw(typeLabel(f),FY)+12:16));
+  });
+  return {w:Math.ceil(Math.max(170,w)),h:HH+Math.max(1,t.fields.length)*RH,tn,notes,nx:Math.ceil(KW+nameW+14)}
+}
 /* ---------- render ---------- */
 function render(){
   geo={};let h='';
   for(const t of P.tables){
     const g=geo[t.name]=measure(t),p=S.pos[t.name]||(S.pos[t.name]={x:0,y:0}),w=g.w;
+    /* 被截斷的註解，滑鼠移上去顯示全文 */
+    const full=(shown,c)=>shown===noteOf(c)?'':` data-tip="${esc(noteOf(c))}"`;
     h+=`<g class="tbl${sel===t.name?' sel':''}" data-t="${esc(t.name)}" transform="translate(${p.x},${p.y})">`+
       `<rect class="tb" width="${w}" height="${g.h}" rx="6"/>`+
       `<path class="th" d="M0,6a6,6 0 0 1 6,-6h${w-12}a6,6 0 0 1 6,6v${HH-6}h${-w}z"/>`+
-      `<text class="tn" x="12" y="22">${esc(t.name)}${t.alias?`<tspan class="ta"> as ${esc(t.alias)}</tspan>`:''}</text>`+
+      `<text class="tn" x="12" y="22">${esc(t.name)}${t.alias?`<tspan class="ta"> as ${esc(t.alias)}</tspan>`:''}${g.tn?`<tspan class="tnt" dx="10"${full(g.tn,t.com)}>${esc(g.tn)}</tspan>`:''}</text>`+
       (sel===t.name?`<rect class="hit" x="0" y="0" width="${w}" height="${HH}" ${mode.k==='t'?'':' data-tip="點一下編輯資料表"'}/>`:'');
     t.fields.forEach((f,j)=>{
       const y=HH+j*RH;
@@ -487,6 +506,7 @@ function render(){
       if(j)h+=`<line class="rl" x1="0" x2="${w}" y1="${y}" y2="${y}"/>`;
       if(f.pk||f.fk)h+=`<text class="ky${f.pk?'':' f'}" x="11" y="${y+17}">${f.pk?'PK':'FK'}</text>`;
       h+=`<text class="fn${f.pk?' p':''}" x="${KW}" y="${y+17}">${esc(f.name)}</text>`;
+      if(g.notes[j])h+=`<text class="nt" x="${g.nx}" y="${y+17}"${full(g.notes[j],f.com)}>${esc(g.notes[j])}</text>`;
       if(S.opt.types)h+=`<text class="ft" x="${w-10}" y="${y+17}" text-anchor="end">${esc(typeLabel(f))}</text>`;
       if(sel===t.name)h+=`<rect class="hit" x="6" y="${y}" width="${w-12}" height="${RH}" ${mode.k==='f'&&mode.j===j?'':' data-tip="點一下編輯欄位"'}/>`;
       for(const sd of [0,1])h+=`<circle class="cn" data-f="${esc(f.name)}" data-s="${sd?1:-1}" cx="${sd*w}" cy="${y+RH/2}" r="6" data-tip="拖曳到另一張表的欄位以建立關聯"/>`;
@@ -758,6 +778,23 @@ function convType(t,d){
 }
 const Q={pg:s=>`"${s}"`,my:s=>'`'+s+'`',ms:s=>`[${s}]`,lite:s=>`"${s}"`};
 const NOW={pg:'now()',my:'CURRENT_TIMESTAMP',ms:'GETDATE()',lite:'CURRENT_TIMESTAMP'};
+/* MySQL 的字串常值會解讀反斜線，需要另外跳脫 */
+const str=(d,v)=>(d==='ms'?'N':'')+"'"+(d==='my'?v.replace(/\\/g,'\\\\'):v).replace(/'/g,"''")+"'";
+/* MySQL 寫在建表語句內、SQLite 用 --，這裡只處理 PostgreSQL 與 SQL Server */
+function commentSql(d){
+  if(d!=='pg'&&d!=='ms')return [];
+  const q=Q[d],out=[];
+  const ms=(v,t,c)=>`EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=${str(d,v)},\n    @level0type=N'SCHEMA', @level0name=N'dbo', @level1type=N'TABLE', @level1name=${str(d,t)}`+(c?`, @level2type=N'COLUMN', @level2name=${str(d,c)}`:'')+';';
+  for(const t of P.tables){
+    const tn=noteOf(t.com);
+    if(tn)out.push(d==='pg'?`COMMENT ON TABLE ${q(t.name)} IS ${str(d,tn)};`:ms(tn,t.name));
+    for(const f of t.fields){
+      const n=noteOf(f.com);
+      if(n)out.push(d==='pg'?`COMMENT ON COLUMN ${q(t.name)}.${q(f.name)} IS ${str(d,n)};`:ms(n,t.name,f.name));
+    }
+  }
+  return out;
+}
 function sql(d){
   const q=Q[d],out=[],lite=d==='lite';
   out.push(`-- 由 ER 圖速寫產生（${DBS[d]}）`,'');
@@ -766,20 +803,28 @@ function sql(d){
     const pk=t.fields.filter(f=>f.pk),litePk=lite&&pk.length===1&&pk[0].id;
     const lines=t.fields.map(f=>{
       let ty=f.type||'int';if(d!==S.db)ty=convType(ty,d);
-      if(litePk&&f.pk)return `    ${q(f.name)} INTEGER PRIMARY KEY AUTOINCREMENT`;
+      const note=noteOf(f.com),row=code=>({code:code+(d==='my'&&note?' COMMENT '+str(d,note):''),tail:lite&&note?' -- '+note:''});
+      if(litePk&&f.pk)return row(`    ${q(f.name)} INTEGER PRIMARY KEY AUTOINCREMENT`);
       let s=`    ${q(f.name)} ${ty}`;
       if(f.id&&!lite)s+=d==='pg'?' GENERATED BY DEFAULT AS IDENTITY':d==='my'?' AUTO_INCREMENT':' IDENTITY(1,1)';
       s+=f.nul?' NULL':' NOT NULL';
       if(f.def!=null)s+=' DEFAULT '+(/^now\(\)$/i.test(f.def)?NOW[d]:f.def);
-      return s;
+      return row(s);
     });
-    if(pk.length&&!litePk)lines.push(`    CONSTRAINT ${q('pk_'+t.name)} PRIMARY KEY (${pk.map(f=>q(f.name)).join(', ')})`);
-    t.fields.filter(f=>f.uq).forEach(f=>lines.push(`    CONSTRAINT ${q('uc_'+t.name+'_'+f.name)} UNIQUE (${q(f.name)})`));
-    if(lite)fks.filter(k=>k.o===t.name).forEach(k=>lines.push(`    FOREIGN KEY (${q(k.oc)}) REFERENCES ${q(k.t)} (${q(k.tc)})`));
-    out.push(`CREATE TABLE ${q(t.name)} (`,lines.join(',\n'),');','');
+    const add=code=>lines.push({code,tail:''});
+    if(pk.length&&!litePk)add(`    CONSTRAINT ${q('pk_'+t.name)} PRIMARY KEY (${pk.map(f=>q(f.name)).join(', ')})`);
+    t.fields.filter(f=>f.uq).forEach(f=>add(`    CONSTRAINT ${q('uc_'+t.name+'_'+f.name)} UNIQUE (${q(f.name)})`));
+    if(lite)fks.filter(k=>k.o===t.name).forEach(k=>add(`    FOREIGN KEY (${q(k.oc)}) REFERENCES ${q(k.t)} (${q(k.tc)})`));
+    const note=noteOf(t.com);
+    /* SQLite 的註解用 --，逗號要放在註解前面 */
+    out.push(`CREATE TABLE ${q(t.name)} (`+(lite&&note?' -- '+note:''),
+      lines.map((l,i)=>l.code+(i<lines.length-1?',':'')+l.tail).join('\n'),
+      d==='my'&&note?`) COMMENT=${str(d,note)};`:');','');
   }
   if(!lite)for(const k of fks)out.push(`ALTER TABLE ${q(k.o)} ADD CONSTRAINT ${q('fk_'+k.o+'_'+k.oc)} FOREIGN KEY (${q(k.oc)})`,`    REFERENCES ${q(k.t)} (${q(k.tc)});`,'');
   for(const t of P.tables)t.fields.filter(f=>f.ix).forEach(f=>out.push(`CREATE INDEX ${q('idx_'+t.name+'_'+f.name)} ON ${q(t.name)} (${q(f.name)});`));
+  const notes=commentSql(d);
+  if(notes.length)out.push('',...notes);
   return out.join('\n').trim()+'\n';
 }
 let dialect='pg';
@@ -843,11 +888,11 @@ xm.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 const gm=$('gm'),bGear=$('bGear');
 function closeG(){gm.hidden=true;bGear.setAttribute('aria-expanded','false')}
 function syncDb(){$('db').value=S.db;$('mode').value=S.mode||'auto';const o=S.opt;
-  $('oRoute').value=o.route;$('oGrid').checked=o.grid;$('oTypes').checked=o.types;$('oSnap').checked=o.snap;$('oFont').value=o.font;$('oPk').value=o.pk;$('oScale').value=String(o.scale);$('oTrans').checked=o.trans}
+  $('oRoute').value=o.route;$('oGrid').checked=o.grid;$('oTypes').checked=o.types;$('oNotes').checked=o.notes;$('oSnap').checked=o.snap;$('oFont').value=o.font;$('oPk').value=o.pk;$('oScale').value=String(o.scale);$('oTrans').checked=o.trans}
 function applyOpts(){const o=S.opt;cv.classList.toggle('nogrid',!o.grid);
   const F={s:[12,19],m:[13.5,22],l:[15.5,25]}[o.font]||[13.5,22];LH=F[1];const c=$('code');c.style.setProperty('--fs',F[0]+'px');c.style.setProperty('--lh',F[1]+'px');
   if(P){render();highlight()}}
-const OPTMAP={oRoute:['route','v'],oGrid:['grid','c'],oTypes:['types','c'],oSnap:['snap','c'],oFont:['font','v'],oPk:['pk','v'],oScale:['scale','v'],oTrans:['trans','c']};
+const OPTMAP={oRoute:['route','v'],oGrid:['grid','c'],oTypes:['types','c'],oNotes:['notes','c'],oSnap:['snap','c'],oFont:['font','v'],oPk:['pk','v'],oScale:['scale','v'],oTrans:['trans','c']};
 gm.addEventListener('change',e=>{const m=OPTMAP[e.target.id];if(!m)return;S.opt[m[0]]=m[1]==='c'?e.target.checked:e.target.value;applyOpts();save()});
 $('bOpenProj').onclick=()=>$('fileIn').click();
 $('bSaveProj').onclick=()=>dlSave('er-diagram.json',JSON.stringify({app:'er-sketch',v:1,db:S.db,src:ta.value,pos:S.pos,es:S.es||{}},null,2));
@@ -911,7 +956,11 @@ const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
 const fmtK=k=>MAC?k.replace(/Ctrl\+/g,'⌘').replace(/Alt\+/g,'⌥').replace(/Shift\+/g,'⇧'):k;
 const kbdH=k=>k?`<kbd>${esc(fmtK(k))}</kbd>`:'';
 $('eDel').innerHTML=TRASH;
-function partAt(n,m,wx){if(m.k!=='f'||!S.opt.types)return 'name';const f=P.by[n].fields[m.j],g=geo[n];return f&&g&&wx>g.w-tw(typeLabel(f),FY)-22?'type':'name'}
+function partAt(n,m,wx){
+  if(m.k!=='f')return 'name';const f=P.by[n].fields[m.j],g=geo[n];if(!f||!g)return 'name';
+  if(S.opt.types&&wx>g.w-tw(typeLabel(f),FY)-22)return 'type';
+  return g.notes[m.j]&&wx>g.nx-6?'com':'name';
+}
 function hitMode(n,wy){const j=Math.floor((wy-HH)/RH);return wy<HH||!P.by[n].fields[j]?{k:'t'}:{k:'f',j}}
 
 /* ---------- tooltip ---------- */
@@ -971,7 +1020,7 @@ function select(n,m){
   buildModel();panOpen=true;pan.hidden=false;renderPanel();render();
 }
 function buildModel(){const t=P.by[sel];if(!t){sel='';M=null;return}
-  M={orig:t.name,name:t.name,alias:t.alias,fields:t.fields.map(cloneF)};if(mode.k==='f'&&!M.fields[mode.j])mode={k:'t'}}
+  M={orig:t.name,name:t.name,alias:t.alias,com:t.com,fields:t.fields.map(cloneF)};if(mode.k==='f'&&!M.fields[mode.j])mode={k:'t'}}
 function openPanel(){if(!sel)return;panOpen=true;pan.hidden=false;renderPanel()}
 function closePanel(){panOpen=false;pan.hidden=true}
 function refreshPanel(){
@@ -988,8 +1037,9 @@ function renderPanel(){
   if(mode.k==='t'){
     pan.innerHTML=`<div class="ph"><span class="lb">資料表</span><span style="flex:1"></span><button class="btn" id="pC" aria-label="關閉" data-tip="關閉面板" data-kbd="Esc">×</button></div>
     <div id="pf"><label class="lab">名稱<input class="tN" value="${esc(M.name)}"></label><label class="lab">別名（選填）<input class="tA" value="${esc(M.alias)}" placeholder="例如 o"></label>
+    <label class="lab">中文註解（選填）<input class="tNote" value="${esc(noteOf(M.com))}" placeholder="例如 客戶資料表"></label>
     <div class="lab">欄位（點一下編輯）</div>
-    ${M.fields.map((f,j)=>`<button class="fl" data-j="${j}"><b class="${f.pk?'k':''}">${f.pk?'PK':f.fk||f.rel?'FK':''}</b><span>${esc(f.name)}</span><i>${esc(f.type)}${f.nul?'?':''}</i></button>`).join('')}
+    ${M.fields.map((f,j)=>`<button class="fl" data-j="${j}"><b class="${f.pk?'k':''}">${f.pk?'PK':f.fk||f.rel?'FK':''}</b><span>${esc(f.name)}${f.com?` <small>${esc(noteOf(f.com))}</small>`:''}</span><i>${esc(f.type)}${f.nul?'?':''}</i></button>`).join('')}
     <button class="btn" id="pF" style="width:100%;margin-top:8px" data-tip="新增欄位" data-kbd="A">＋ 新增欄位</button></div>
     <div class="pb"><button class="btn" id="pG">看程式碼</button><span style="flex:1"></span><button class="btn ic danger" data-del="t" aria-label="刪除資料表" data-tip="刪除資料表（Shift+點擊跳過確認）" data-kbd="Delete">${TRASH}</button></div>`;
     return;
@@ -999,6 +1049,7 @@ function renderPanel(){
   pan.innerHTML=`<div class="ph"><button class="btn bk" id="pB" aria-label="回到資料表" data-tip="回到資料表" data-kbd="Esc">‹</button><span class="lb">${esc(M.name)} 的欄位</span><span style="flex:1"></span><button class="btn" id="pC" aria-label="關閉" data-tip="關閉面板">×</button></div>
   <div id="pf"><div class="fc" data-j="${j}">
     <label class="lab">欄位名稱<input class="fN" value="${esc(f.name)}"></label>
+    <label class="lab">中文註解（選填）<input class="fNote" value="${esc(noteOf(f.com))}" placeholder="例如 客戶姓名"></label>
     <div class="lab">型別（${DBS[S.db]}）</div>${typeUI(f)}
     <div class="lab">屬性</div><div class="r">${chips(f)}</div>
     <label class="lab">預設值<input class="fD" value="${esc(f.def??'')}" placeholder="例如 0、'pending'、now()"></label>
@@ -1037,7 +1088,7 @@ function writeModel(){
   const L=ta.value.split('\n'),out=[],q=M.fields.slice();
   const emit=f=>{if(f.line!=null){const o=t.fields.find(x=>x.line===f.line),nl=fieldLine(f);out.push(o&&fieldLine(o)===nl?L[f.line]:nl)}else out.push(fieldLine(f))};
   for(let i=t.line;i<=t.end;i++){
-    if(i===t.line){out.push(M.name+(M.alias?' as '+M.alias:'')+(t.com?' '+t.com:''));continue}
+    if(i===t.line){out.push(M.name+(M.alias?' as '+M.alias:'')+(M.com?' '+M.com:''));continue}
     if(P.kinds[i]==='f'){if(q.length)emit(q.shift());continue}
     out.push(L[i]);
   }
@@ -1058,11 +1109,12 @@ function rerenderOf(root){return root===pan?renderPanel:renderInline}
 function bindForm(root){
   root.addEventListener('input',e=>{
     const el=e.target;if(!M)return;
-    if(el.classList.contains('tN'))M.name=el.value.trim();else if(el.classList.contains('tA'))M.alias=el.value.trim();
+    if(el.classList.contains('tN'))M.name=el.value.trim();else if(el.classList.contains('tA'))M.alias=el.value.trim();else if(el.classList.contains('tNote'))M.com=toCom(el.value);
     else{const c=el.closest('.fc');if(!c)return;const f=M.fields[+c.dataset.j];if(!f)return;
       if(el.classList.contains('fN'))f.name=el.value.trim();
       else if(el.matches('.fP1,.fP2,.fTc'))f.type=composeType(c);
       else if(el.classList.contains('fD'))f.def=el.value.trim()||null;
+      else if(el.classList.contains('fNote'))f.com=toCom(el.value);
       else return;}
     writeModel();
   });
@@ -1089,7 +1141,7 @@ function bindForm(root){
   });
 }
 bindForm(pan);bindForm(inl);
-pan.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
+pan.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
 
 /* ---------- in-place text editing + top-right property card ---------- */
 const ied=$('ied');
@@ -1131,7 +1183,7 @@ function startIed(k){
 function openInline(part){
   if(!sel)return;if(!M)buildModel();if(!M)return;
   closeMenu();epop.hidden=true;openPanel();
-  const q=part==='type'?'.fTs':part==='fD'?'.fD':part==='tA'?'.tA':mode.k==='t'?'.tN':'.fN';
+  const q=part==='type'?'.fTs':part==='fD'?'.fD':part==='tA'?'.tA':part==='com'?(mode.k==='t'?'.tNote':'.fNote'):mode.k==='t'?'.tN':'.fN';
   const el=pan.querySelector(q);if(el){el.focus();el.select&&el.select()}
 }
 function closeInline(silent){
@@ -1225,6 +1277,7 @@ function fieldMenu(){
       fn:()=>{f.rel={op:(f.rel&&f.rel.op)||'>-',raw:t.name,to:t.name,col:x.name};f.fk=1;writeModel()}}))}))];
   return [
     {t:'編輯名稱',k:'Enter',fn:()=>openInline()},
+    {t:'中文註解'+(f.com?'：'+clip(noteOf(f.com),120):'…'),fn:()=>openInline('com')},
     {t:'型別：'+(f.type||'未設定'),sub:types},
     {t:'屬性：'+(CH.filter(([k])=>f[k]).map(([,l])=>l).join('、')||'無'),sub:CH.map(([k,l])=>({t:l,on:!!f[k],keep:1,fn:toggle(k)}))},
     {t:'預設值'+(f.def!=null?'：'+f.def:'…'),fn:()=>openInline('fD')},
@@ -1244,6 +1297,7 @@ function tableMenu(){
   return [
     {t:'重新命名',k:'Enter',fn:()=>openInline('tN')},
     {t:'設定別名'+(M.alias?'：'+M.alias:'…'),fn:()=>openInline('tA')},
+    {t:'中文註解'+(M.com?'：'+clip(noteOf(M.com),120):'…'),fn:()=>openInline('com')},
     {t:'新增欄位',k:'A',fn:()=>addField(n)},
     {t:'複製資料表',k:'Ctrl+D',fn:()=>dupTable(n)},
     codeItem(),
