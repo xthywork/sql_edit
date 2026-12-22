@@ -339,6 +339,7 @@ const ta=$('ta'),hl=$('hl'),gut=$('gut'),svg=$('svg'),vp=$('vp'),eg=$('eg'),tg=$
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SAMPLE=`# 用文字描述資料表，右邊會即時畫出 ER 圖
 # 關係：>- 多對一、-< 一對多、- 一對一、>-< 多對多
+# 資料表或欄位後面的 # 是中文名稱，其他說明單獨寫一行
 
 Customer # 客戶
 -
@@ -358,24 +359,25 @@ Total numeric(10,2) # 總金額
 
 OrderLine # 訂單明細
 -
-OrderLineID PK integer IDENTITY
-OrderID integer FK >- o.OrderID
-ProductID integer FK >- Product.ProductID
-Quantity integer default=1
-UnitPrice numeric(10,2)
+OrderLineID PK integer IDENTITY # 明細編號
+OrderID integer FK >- o.OrderID # 所屬訂單
+ProductID integer FK >- Product.ProductID # 商品編號
+Quantity integer default=1 # 數量
+UnitPrice numeric(10,2) # 單價
 
-Product
+Product # 商品
 -
-ProductID PK integer IDENTITY
-Name varchar(200) INDEX
-Price numeric(10,2)
-CategoryID integer NULL FK >-0 Category.CategoryID
+ProductID PK integer IDENTITY # 商品編號
+Name varchar(200) INDEX # 商品名稱
+Price numeric(10,2) # 定價
+CategoryID integer NULL FK >-0 Category.CategoryID # 所屬分類
 
-Category
+Category # 商品分類
 -
-CategoryID PK integer IDENTITY
-Name varchar(100) UNIQUE
-ParentID integer NULL FK >-0 Category.CategoryID
+CategoryID PK integer IDENTITY # 分類編號
+Name varchar(100) UNIQUE # 分類名稱
+# 最上層分類的 ParentID 留空
+ParentID integer NULL FK >-0 Category.CategoryID # 上層分類
 `;
 
 /* ---------- parser ---------- */
