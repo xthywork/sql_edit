@@ -124,6 +124,8 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 .tbl{cursor:move}
 .tbl.hot .tb,.tbl.sel .tb{stroke:var(--acc);stroke-width:2}
 .rs{fill:color-mix(in srgb,var(--acc) 14%,transparent)}
+.lk{fill:color-mix(in srgb,var(--acc) 11%,transparent)}
+.ol{fill:none;stroke:var(--acc);stroke-width:2;pointer-events:none}.tbl.sel .ol{stroke-width:4}
 .hz{fill:transparent}
 .add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:#fff;stroke-width:2}
 .tbl:hover .add,.tbl.sel .add{opacity:1}.add:hover circle{fill:var(--ink)}
@@ -493,17 +495,24 @@ function measure(t){
 /* ---------- render ---------- */
 function render(){
   geo={};let h='';
+  /* 選取中資料表的相連資料表，以及關聯兩端的欄位 */
+  const near=new Set(),linked=new Set();
+  for(const r of P.rels)if(sel&&(r.from===sel||r.to===sel)){
+    near.add(r.from).add(r.to);linked.add(r.from+'.'+r.fromCol).add(r.to+'.'+r.toCol);
+  }
   for(const t of P.tables){
     const g=geo[t.name]=measure(t),p=S.pos[t.name]||(S.pos[t.name]={x:0,y:0}),w=g.w;
     /* 被截斷的註解，滑鼠移上去顯示全文 */
     const full=(shown,c)=>shown===noteOf(c)?'':` data-tip="${esc(noteOf(c))}"`;
-    h+=`<g class="tbl${sel===t.name?' sel':''}" data-t="${esc(t.name)}" transform="translate(${p.x},${p.y})">`+
+    let dots='';
+    h+=`<g class="tbl${sel===t.name?' sel':near.has(t.name)?' near':''}" data-t="${esc(t.name)}" transform="translate(${p.x},${p.y})">`+
       `<rect class="tb" width="${w}" height="${g.h}" rx="6"/>`+
       `<path class="th" d="M0,6a6,6 0 0 1 6,-6h${w-12}a6,6 0 0 1 6,6v${HH-6}h${-w}z"/>`+
       `<text class="tn" x="12" y="22">${esc(t.name)}${t.alias?`<tspan class="ta"> as ${esc(t.alias)}</tspan>`:''}${g.tn?`<tspan class="tnt" dx="10"${full(g.tn,t.com)}>${esc(g.tn)}</tspan>`:''}</text>`+
       (sel===t.name?`<rect class="hit" x="0" y="0" width="${w}" height="${HH}" ${mode.k==='t'?'':' data-tip="點一下編輯資料表"'}/>`:'');
     t.fields.forEach((f,j)=>{
       const y=HH+j*RH;
+      if(linked.has(t.name+'.'+f.name))h+=`<rect class="lk" x="1" y="${y+1}" width="${w-2}" height="${RH-2}"/>`;
       if(sel===t.name&&mode.k==='f'&&mode.j===j)h+=`<rect class="rs" x="1" y="${y+1}" width="${w-2}" height="${RH-2}"/>`;
       if(j)h+=`<line class="rl" x1="0" x2="${w}" y1="${y}" y2="${y}"/>`;
       if(f.pk||f.fk)h+=`<text class="ky${f.pk?'':' f'}" x="11" y="${y+17}">${f.pk?'PK':'FK'}</text>`;
@@ -511,9 +520,11 @@ function render(){
       if(g.notes[j])h+=`<text class="nt" x="${g.nx}" y="${y+17}"${full(g.notes[j],f.com)}>${esc(g.notes[j])}</text>`;
       if(S.opt.types)h+=`<text class="ft" x="${w-10}" y="${y+17}" text-anchor="end">${esc(typeLabel(f))}</text>`;
       if(sel===t.name)h+=`<rect class="hit" x="6" y="${y}" width="${w-12}" height="${RH}" ${mode.k==='f'&&mode.j===j?'':' data-tip="點一下編輯欄位"'}/>`;
-      for(const sd of [0,1])h+=`<circle class="cn" data-f="${esc(f.name)}" data-s="${sd?1:-1}" cx="${sd*w}" cy="${y+RH/2}" r="6" data-tip="拖曳到另一張表的欄位以建立關聯"/>`;
+      for(const sd of [0,1])dots+=`<circle class="cn" data-f="${esc(f.name)}" data-s="${sd?1:-1}" cx="${sd*w}" cy="${y+RH/2}" r="6" data-tip="拖曳到另一張表的欄位以建立關聯"/>`;
     });
-    h+=`<rect class="hz" x="0" y="${g.h}" width="${w}" height="30"/><g class="add" transform="translate(${w/2},${g.h+15})" data-tip="新增欄位" data-kbd="A"><circle r="10"/><path d="M-5,0H5M0,-5V5"/></g></g>`;
+    /* 框線畫在表頭與底色之上才不會被蓋掉一半；連接點再畫在框線之上 */
+    if(sel===t.name||near.has(t.name))h+=`<rect class="ol" width="${w}" height="${g.h}" rx="6"/>`;
+    h+=dots+`<rect class="hz" x="0" y="${g.h}" width="${w}" height="30"/><g class="add" transform="translate(${w/2},${g.h+15})" data-tip="新增欄位" data-kbd="A"><circle r="10"/><path d="M-5,0H5M0,-5V5"/></g></g>`;
   }
   tg.innerHTML=h;
   edges();
