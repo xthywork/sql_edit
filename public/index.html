@@ -296,7 +296,7 @@ select.btn{padding-right:8px}
 <p class="note" style="margin:0 0 8px">Mac 請用 ⌘ 取代 Ctrl。在輸入框裡打字時，單鍵快捷鍵不會觸發。</p>
 <table>
 <tr><td>Ctrl+B</td><td>顯示／隱藏左邊程式碼</td></tr>
-<tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>復原 / 重做（Ctrl+Y 也可以重做）</td></tr>
+<tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>復原 / 重做（Ctrl+Y 也可以重做），重新整理後仍可使用</td></tr>
 <tr><td>N</td><td>新增資料表</td></tr>
 <tr><td>A</td><td>在選取的資料表新增欄位</td></tr>
 <tr><td>Ctrl+D</td><td>複製選取的資料表</td></tr>
@@ -487,7 +487,15 @@ let LH=22;const OD={route:'curve',grid:true,types:true,snap:true,font:'m',pk:'Ta
 let S={src:SAMPLE,pos:{},view:{x:40,y:40,k:1},db:'pg',code:true},P=null,geo={},prevNames=[];
 try{const s=JSON.parse(localStorage.getItem('erd.v1'));if(s&&typeof s.src==='string')S=Object.assign(S,s)}catch(e){}
 S.opt=Object.assign({},OD,S.opt||{});
-let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('erd.v1',JSON.stringify(S))}catch(e){}},300)}
+let saveT=0,histDirty=false;
+function save(){clearTimeout(saveT);saveT=setTimeout(flush,300)}
+function flush(){
+  clearTimeout(saveT);saveT=0;const put=()=>localStorage.setItem('erd.v1',JSON.stringify(S));
+  /* 空間不夠時先放棄復原紀錄，保住圖的內容 */
+  try{put()}catch(e){try{localStorage.removeItem('erd.hist');put()}catch(e){}}
+  if(histDirty){histDirty=false;saveHist()}
+}
+addEventListener('pagehide',()=>{if(saveT)flush()});
 
 /* ---------- measure ---------- */
 const cx=document.createElement('canvas').getContext('2d');
@@ -668,7 +676,7 @@ function gotoLine(i){
   const L=ta.value.split('\n');let o=0;for(let j=0;j<i;j++)o+=L[j].length+1;
   ta.focus();ta.setSelectionRange(o,o+(L[i]||'').length);ta.scrollTop=Math.max(0,i*LH-60);sync();
 }
-let ut;ta.addEventListener('input',()=>{clearTimeout(ut);ut=setTimeout(update,120)});
+let ut,typed=false;ta.addEventListener('input',()=>{typed=true;clearTimeout(ut);ut=setTimeout(update,120)});
 ta.addEventListener('scroll',sync);
 ta.addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();document.execCommand('insertText',false,'    ')}
@@ -1425,17 +1433,31 @@ function newTable(at){
 $('bAdd').onclick=()=>newTable();
 /* history */
 const hist=[];let hi=-1,lastSnap=0,lastKind='',restoring=false;
+const curStep=()=>({s:ta.value,p:JSON.stringify(S.pos),e:JSON.stringify(S.es||{})});
 function snap(kind){
   kind=kind||'text';if(restoring)return;
-  const c={s:ta.value,p:JSON.stringify(S.pos),e:JSON.stringify(S.es||{})},h=hist[hi];
+  const c=curStep(),h=hist[hi];
   if(h&&h.s===c.s&&h.p===c.p&&h.e===c.e)return;
   const now=Date.now();hist.length=hi+1;
   if(kind===lastKind&&(kind==='text'||kind==='nudge')&&now-lastSnap<700&&hi>0)hist[hi]=c;else{hist.push(c);hi++}
-  if(hist.length>200){hist.shift();hi--}lastSnap=now;lastKind=kind;btns();
+  if(hist.length>200){hist.shift();hi--}lastSnap=now;lastKind=kind;btns();histDirty=true;save();
+}
+/* 復原紀錄存在瀏覽器，重新整理後還能復原／重做。上限 100 萬字元（同網址的工具共用空間），超過就先丟最舊的步驟 */
+function saveHist(){
+  const J=hist.map(h=>JSON.stringify(h));let a=0,z=J.length,n=J.reduce((t,x)=>t+x.length,0);
+  while(n>1e6&&z-a>1)n-=J[a<hi?a++:--z].length;
+  try{localStorage.setItem('erd.hist',`{"i":${hi-a},"h":[${J.slice(a,z)}]}`)}catch(e){try{localStorage.removeItem('erd.hist')}catch(e){}}
+}
+function loadHist(){
+  hist.length=0;hi=-1;lastSnap=0;lastKind='';
+  try{const o=JSON.parse(localStorage.getItem('erd.hist'));
+    if(o&&o.h[o.i]&&o.h.every(h=>typeof h.s==='string'&&JSON.parse(h.p)&&JSON.parse(h.e))){hist.push(...o.h);hi=o.i}}catch(e){}
+  /* 內容對不上（例如另一個分頁改過）時，把目前內容接成新的一步 */
+  if(hi>=0&&hist[hi].s===ta.value){hist[hi]=curStep();btns()}else snap('init');
 }
 function btns(){$('bUndo').disabled=hi<=0;$('bRedo').disabled=hi>=hist.length-1}
 function go(d){const j=hi+d;if(j<0||j>=hist.length)return;if(inlOpen)closeInline(true);closeMenu();hi=j;restoring=true;const keep=sel,km=mode,h=hist[hi];
-  S.pos=JSON.parse(h.p);S.es=JSON.parse(h.e);commit(h.s);render();restoring=false;lastSnap=0;lastKind='';btns();save();
+  S.pos=JSON.parse(h.p);S.es=JSON.parse(h.e);commit(h.s);render();restoring=false;lastSnap=0;lastKind='';btns();histDirty=true;save();
   if(keep&&P.by[keep])select(keep,km);else select('')}
 $('bUndo').onclick=()=>go(-1);$('bRedo').onclick=()=>go(1);
 function delTable(n){
@@ -1482,7 +1504,8 @@ function onKey(e){
     /* 一次就取消選取；面板裡的輸入框先失焦，左側程式碼保留游標 */
     if(typing&&a!==ta)a.blur();
     hot='';epop.hidden=true;select('');muteUnderCursor();return}
-  if(typing)return;
+  /* 重新整理後瀏覽器自己的復原是空的，還沒打字前由這裡接手 */
+  if(typing&&!(a===ta&&!typed&&mod&&(lk==='z'||lk==='y')))return;
   if(mod&&lk==='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
   if(mod&&lk==='y'){e.preventDefault();go(1);return}
   if(mod&&lk==='d'){e.preventDefault();if(sel)dupTable(sel);return}
@@ -1530,7 +1553,7 @@ P=parse(S.src);prevNames=P.tables.map(t=>t.name).filter(n=>S.pos[n]);
 toggleCode(S.code!==false);update();applyView();
 if(fresh){autoLayout();render();requestAnimationFrame(fit)}
 if(document.fonts)document.fonts.ready.then(()=>{render()});
-applyOpts();hist.length=0;hi=-1;lastKind='';snap('init');
+applyOpts();loadHist();
 }
 </script>
 </body>
