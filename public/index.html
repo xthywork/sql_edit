@@ -851,12 +851,12 @@ const TYPES={
  ms:[['整數',['tinyint','smallint','int','bigint']],['小數',['decimal(p,s)','numeric(p,s)','money','smallmoney','float','real']],['文字',['nvarchar(n)','varchar(n)','nchar(n)','char(n)']],['日期時間',['date','time','datetime','datetime2','smalldatetime','datetimeoffset']],['其他',['bit','uniqueidentifier','varbinary(n)','xml']]],
  lite:[['型別',['integer','real','numeric','text','blob']]]};
 function specOf(d,base){for(const [,l] of TYPES[d])for(const sp of l){const b=sp.replace(/\(.*/,'');if(b===base)return{b,k:sp.includes('(p,s)')?'ps':sp.includes('(n)')?'n':''}}return null}
-const CANON={int:'int',integer:'int',int4:'int',mediumint:'int',serial:'int',bigint:'bigint',int8:'bigint',bigserial:'bigint',smallint:'smallint',int2:'smallint',tinyint:'tinyint',bool:'bool',boolean:'bool',bit:'bool',varchar:'varchar',nvarchar:'varchar',string:'varchar',char:'char',nchar:'char',text:'text',ntext:'text',tinytext:'text',mediumtext:'text',longtext:'text',datetime:'datetime',datetime2:'datetime',smalldatetime:'datetime',timestamp:'datetime',timestamptz:'datetime',datetimeoffset:'datetime',date:'date',time:'time',decimal:'decimal',numeric:'decimal',money:'money',smallmoney:'money',float:'float',real:'float',float4:'float',double:'double',float8:'double',uuid:'uuid',uniqueidentifier:'uuid',guid:'uuid',json:'json',jsonb:'json',blob:'blob',longblob:'blob',bytea:'blob',varbinary:'blob',binary:'blob'};
+const CANON={int:'int',integer:'int',int4:'int',mediumint:'int',serial:'int',bigint:'bigint',int8:'bigint',bigserial:'bigint',smallint:'smallint',int2:'smallint',tinyint:'tinyint',bool:'bool',boolean:'bool',bit:'bool',varchar:'varchar',nvarchar:'varchar',string:'varchar',char:'char',nchar:'char',text:'text',ntext:'text',tinytext:'text',mediumtext:'text',longtext:'text',datetime:'datetime',datetime2:'datetime',smalldatetime:'datetime',timestamp:'datetime',timestamptz:'datetime',datetimeoffset:'datetime',date:'date',time:'time',decimal:'decimal',numeric:'decimal',money:'money',smallmoney:'money',float:'float',real:'float',float4:'float',double:'double',float8:'double',uuid:'uuid',uniqueidentifier:'uuid',guid:'uuid',json:'json',jsonb:'json',blob:'blob',longblob:'blob',bytea:'blob',varbinary:'blob',binary:'blob',interval:'interval',inet:'inet',year:'year',xml:'xml'};
 const TGT={
- pg:{int:'integer',bigint:'bigint',smallint:'smallint',tinyint:'smallint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'timestamp',date:'date',time:'time',decimal:'numeric',money:'money',float:'real',double:'float8',uuid:'uuid',json:'jsonb',blob:'bytea'},
- my:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'datetime',date:'date',time:'time',decimal:'decimal',money:'decimal(19,4)',float:'float',double:'double',uuid:'char(36)',json:'json',blob:'blob'},
- ms:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'bit',varchar:'nvarchar',char:'nchar',text:'nvarchar(max)',datetime:'datetime2',date:'date',time:'time',decimal:'decimal',money:'money',float:'real',double:'float',uuid:'uniqueidentifier',json:'nvarchar(max)',blob:'varbinary(max)'},
- lite:{int:'integer',bigint:'integer',smallint:'integer',tinyint:'integer',bool:'integer',varchar:'text',char:'text',text:'text',datetime:'text',date:'text',time:'text',decimal:'numeric',money:'numeric',float:'real',double:'real',uuid:'text',json:'text',blob:'blob'}};
+ pg:{int:'integer',bigint:'bigint',smallint:'smallint',tinyint:'smallint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'timestamp',date:'date',time:'time',decimal:'numeric',money:'money',float:'real',double:'float8',uuid:'uuid',json:'jsonb',blob:'bytea',interval:'interval',inet:'inet',year:'smallint',xml:'xml'},
+ my:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'datetime',date:'date',time:'time',decimal:'decimal',money:'decimal(19,4)',float:'float',double:'double',uuid:'char(36)',json:'json',blob:'blob',interval:'varchar(50)',inet:'varchar(45)',year:'year',xml:'longtext'},
+ ms:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'bit',varchar:'nvarchar',char:'nchar',text:'nvarchar(max)',datetime:'datetime2',date:'date',time:'time',decimal:'decimal',money:'money',float:'real',double:'float',uuid:'uniqueidentifier',json:'nvarchar(max)',blob:'varbinary(max)',interval:'nvarchar(50)',inet:'nvarchar(45)',year:'smallint',xml:'xml'},
+ lite:{int:'integer',bigint:'integer',smallint:'integer',tinyint:'integer',bool:'integer',varchar:'text',char:'text',text:'text',datetime:'text',date:'text',time:'text',decimal:'numeric',money:'numeric',float:'real',double:'real',uuid:'text',json:'text',blob:'blob',interval:'text',inet:'text',year:'integer',xml:'text'}};
 function convType(t,d){
   const m=(t||'').match(/^([^(]+)(\(.*\))?$/);if(!m)return t;
   const c=CANON[m[1].toLowerCase()];if(!c)return t;
@@ -869,6 +869,35 @@ const Q={pg:s=>`"${s}"`,my:s=>'`'+s+'`',ms:s=>`[${s}]`,lite:s=>`"${s}"`};
 const NOW={pg:'now()',my:'CURRENT_TIMESTAMP',ms:'GETDATE()',lite:'CURRENT_TIMESTAMP'};
 /* MySQL 的字串常值會解讀反斜線，需要另外跳脫 */
 const str=(d,v)=>(d==='ms'?'N':'')+"'"+(d==='my'?v.replace(/\\/g,'\\\\'):v).replace(/'/g,"''")+"'";
+/* 預設值：各資料庫的寫法不同，統一在這裡轉換 */
+const UUID={pg:'gen_random_uuid()',my:'(UUID())',ms:'NEWID()',lite:'(lower(hex(randomblob(16))))'};
+const baseOf=t=>(t||'').replace(/\(.*/,'').toLowerCase();
+function defSql(d,f,ty){
+  const v=f.def.trim(),kind=CANON[baseOf(f.type)],base=baseOf(ty),isText=/char|text|string/.test(base);
+  /* SQL Server 的中文字串要加 N，否則可能變成問號 */
+  const lit=x=>d==='ms'&&/^[ -~]*$/.test(x)?"'"+x.replace(/'/g,"''")+"'":str(d,x);
+  let r=v;const q=/^(?:'([^']*)'|"([^"]*)")$/.exec(v);
+  if(q)r=lit(q[1]??q[2]);
+  else if(/^((now|getdate|sysdatetime|getutcdate)\(\)|(current_(timestamp|date|time)|localtime(stamp)?)(\(\))?)$/i.test(v)){
+    const only=kind==='date'?'CURRENT_DATE':kind==='time'?'CURRENT_TIME':'';
+    r=only&&d==='my'?`(${only})`:only&&d==='lite'?only:NOW[d]}
+  else if(/^(gen_random_uuid|uuid_generate_v4|uuid|newid)\(\)$/i.test(v))r=UUID[d];
+  else if(!isText&&(/^(true|false)$/i.test(v)||(kind==='bool'&&/^[01]$/.test(v)))){
+    const on=/^(true|1)$/i.test(v);r=d==='pg'&&/^bool/.test(base)?String(on):d==='pg'||d==='ms'?(on?'1':'0'):v}
+  /* 沒加引號的文字和日期視為字串 */
+  else if(!/^(null|(current|session|system)_user|user)$/i.test(v)&&/^([\p{L}_][\p{L}\p{N}_-]*|\d{4}-\d{1,2}-\d{1,2}\S*)$/u.test(v))r=lit(v);
+  /* MySQL、SQLite 的運算式要包括號；MySQL 的 text／json／blob 只接受運算式 */
+  else if((d==='my'||d==='lite')&&/[(]/.test(v)&&v[0]!=='(')r=`(${v})`;
+  if(d==='my'&&/text|json|blob/.test(base)&&r[0]!=='('&&!/^null$/i.test(r))r=`(${r})`;
+  return r;
+}
+/* MySQL 的 text 和 SQL Server 的 nvarchar(max) 不能當主鍵、外鍵、唯一值或索引，改用 255 字的長度 */
+function keyType(d,t,f,ty){
+  if(!(f.pk||f.fk||f.uq||f.ix||P.rels.some(r=>(r.to===t.name&&r.toCol===f.name)||(r.from===t.name&&r.fromCol===f.name))))return ty;
+  if(d==='my'&&/^(tiny|medium|long)?text$/i.test(ty))return 'varchar(255)';
+  if(d==='ms'&&/^(n?varchar\(max\)|n?text)$/i.test(ty))return 'nvarchar(255)';
+  return ty;
+}
 /* MySQL 寫在建表語句內、SQLite 用 --，這裡只處理 PostgreSQL 與 SQL Server */
 function commentSql(d){
   if(d!=='pg'&&d!=='ms')return [];
@@ -889,15 +918,15 @@ function sql(d){
   out.push(`-- 由 ER 圖速寫產生（${DBS[d]}）`,'');
   const fks=P.rels.map(r=>{let o=r.from,oc=r.fromCol,t=r.to,tc=r.toCol;if(!r.lm&&r.rm)[o,oc,t,tc]=[t,tc,o,oc];return{o,oc,t,tc}});
   for(const t of P.tables){
-    const pk=t.fields.filter(f=>f.pk),litePk=lite&&pk.length===1&&pk[0].id;
+    const pk=t.fields.filter(f=>f.pk),serial=f=>/^(big|small)?serial$/i.test(f.type||''),auto=f=>f.id||(f.pk&&serial(f)),litePk=lite&&pk.length===1&&auto(pk[0]);
     const lines=t.fields.map(f=>{
-      let ty=f.type||'int';if(d!==S.db)ty=convType(ty,d);
+      let ty=f.type||'int';if(d!==S.db)ty=convType(ty,d);ty=keyType(d,t,f,ty);
       const note=noteOf(f.com),row=code=>({code:code+(d==='my'&&note?' COMMENT '+str(d,note):''),tail:lite&&note?' -- '+note:''});
       if(litePk&&f.pk)return row(`    ${q(f.name)} INTEGER PRIMARY KEY AUTOINCREMENT`);
       let s=`    ${q(f.name)} ${ty}`;
-      if(f.id&&!lite)s+=d==='pg'?' GENERATED BY DEFAULT AS IDENTITY':d==='my'?' AUTO_INCREMENT':' IDENTITY(1,1)';
+      if(auto(f)&&!lite&&!(d==='pg'&&serial(f)&&d===S.db))s+=d==='pg'?' GENERATED BY DEFAULT AS IDENTITY':d==='my'?' AUTO_INCREMENT':' IDENTITY(1,1)';
       s+=f.nul?' NULL':' NOT NULL';
-      if(f.def!=null)s+=' DEFAULT '+(/^now\(\)$/i.test(f.def)?NOW[d]:f.def);
+      if(f.def!=null)s+=' DEFAULT '+defSql(d,f,ty);
       return row(s);
     });
     const add=code=>lines.push({code,tail:''});
