@@ -147,7 +147,7 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 .lk{fill:color-mix(in srgb,var(--acc) 11%,transparent)}
 .ol{fill:none;stroke:var(--acc);stroke-width:2;pointer-events:none}.tbl.sel .ol{stroke-width:4}
 .hz{fill:transparent}
-.add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:#fff;stroke-width:2}
+.add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:var(--onacc);stroke-width:2}
 .tbl:hover .add,.tbl.sel .add{opacity:1}.add:hover circle{fill:var(--ink)}
 .tbl.muted:not(.sel) .add,.tbl.muted:not(.sel) .cn{opacity:0}
 .cn{fill:var(--card);stroke:var(--acc);stroke-width:1.5;opacity:0;cursor:crosshair}.tbl:hover .cn,.tbl.sel .cn,.linking .cn{opacity:1}
@@ -241,7 +241,7 @@ kbd{font:600 11px var(--mono);border:1px solid var(--line);border-bottom-width:2
   <input id="ied" hidden spellcheck="false" autocomplete="off" aria-label="直接編輯">
   <div id="cm" hidden role="menu"></div>
   <datalist id="types" hidden><option>int</option><option>bigint</option><option>varchar(255)</option><option>text</option><option>boolean</option><option>date</option><option>datetime</option><option>decimal(10,2)</option><option>money</option><option>uuid</option><option>float</option><option>json</option></datalist>
-  <div id="hint">點一下在右側編輯・右鍵看所有設定・拖曳紅點建立關聯・按 ? 看快捷鍵</div>
+  <div id="hint">點一下在右側編輯・右鍵看所有設定・拖曳圓點建立關聯・按 ? 看快捷鍵</div>
 </section>
 </main>
 </div>
@@ -331,8 +331,8 @@ select.btn{padding-right:8px}
 <div class="gpane">
 <section data-sec="look"><h3>外觀</h3>
 <div class="lab">深淺色<div class="seg" id="mode" role="group" aria-label="深淺色模式"><button type="button" data-m="auto">跟隨系統</button><button type="button" data-m="light">淺色</button><button type="button" data-m="dark">深色</button></div></div>
-<div class="lab">圖的強調色<div class="pal" id="pal" role="group" aria-label="圖的強調色"></div></div>
-<p class="gn">用在圖上的框線、關聯線、PK 標記、連接點和欄位底色。深色模式會自動調亮。</p>
+<div class="lab">強調色<div class="pal" id="pal" role="group" aria-label="強調色"></div></div>
+<p class="gn">用在整個網頁的按鈕、選取狀態和程式碼標色，以及圖上的框線、關聯線、PK 標記、連接點和欄位底色。深色模式會自動調亮。</p>
 <label class="lab">連線樣式<select id="oRoute"><option value="curve">曲線</option><option value="ortho">直角折線</option><option value="line">直線</option></select></label>
 <label class="sw"><span>顯示網格</span><input type="checkbox" id="oGrid"></label>
 <label class="sw"><span>顯示欄位型別</span><input type="checkbox" id="oTypes"></label>
@@ -982,9 +982,16 @@ const ACCENTS=[['','藍（預設）','#1d5fd1'],['#0e7c86','青'],['#2b8a3e','�
 $('pal').innerHTML=ACCENTS.map(([v,l,c])=>`<button type="button" data-c="${v}" style="--sw:${c||v}" aria-label="${l}" data-tip="${l}"></button>`).join('')+
   '<label data-tip="自訂顏色"><input type="color" id="oAcc" aria-label="自訂顏色" value="#1d5fd1"></label>';
 /* 只套用在圖（svg）上，按鈕等介面維持原色；匯出圖片會一起帶走 */
-function applyAccent(){const c=S.opt.acc;
-  if(/^#[0-9a-f]{6}$/i.test(c))svg.style.setProperty('--acc',`light-dark(${c},color-mix(in srgb,${c} 65%,#fff))`);
-  else svg.style.removeProperty('--acc')}
+/* 整個網頁共用 --acc；--onacc 是放在強調色上面的文字，選到淺色時改用深色字才看得清楚 */
+const lum=c=>c.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
+const onAcc=c=>1.05/(lum(c)+.05)>=3.5?'#fff':'#0b0d0f';
+function applyAccent(){
+  const c=S.opt.acc,st=document.documentElement.style;
+  if(!/^#[0-9a-f]{6}$/i.test(c)){st.removeProperty('--acc');st.removeProperty('--onacc');return}
+  const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+  st.setProperty('--acc',`light-dark(${c},color-mix(in srgb,${c} 65%,#fff))`);
+  st.setProperty('--onacc',`light-dark(${onAcc(rgb)},${onAcc(rgb.map(v=>v*.65+255*.35))})`);
+}
 function syncLook(){
   const c=S.opt.acc,m=S.mode||'auto',preset=ACCENTS.some(a=>a[0]===c),box=$('oAcc').parentNode;
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
