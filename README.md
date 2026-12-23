@@ -8,12 +8,12 @@
 - 自動排列、縮放平移、復原／重做，也可以直接在圖上點擊編輯
 - 點選資料表時，相連的資料表、關聯線與兩端欄位會一起強調，按 `Esc` 取消選取
 - 點關聯線顯示兩端的多重性（`0..1`、`1..1`、`0..*`、`1..*`），再點一次開啟編輯
-- 可切換深淺色，並用色盤更換圖的強調色
+- 可切換深淺色，並用色盤更換整個網頁和圖的強調色
 - 資料表與欄位可加中文註解：顯示在圖上（可在設定關閉），並匯出到 SQL
 - 匯出 PostgreSQL、MySQL、SQL Server、SQLite 建表 SQL
 - 匯出 PNG／JPG／SVG 圖片，下載或開啟專案檔（.json）
 - 內容自動保存在瀏覽器的 localStorage（key：`erd.v1`）
-- 復原／重做的步驟也會保存（key：`erd.hist`），重新整理後仍可使用；最多 200 步，圖很大時只保留較新的步驟
+- 復原／重做的步驟也會保存（key：`erd.hist`），重新整理後仍可使用；預設 50 步，可在「設定 → 編輯」調整（10–500）。瀏覽器空間不足時會顯示通知
 
 ## 語法範例
 
@@ -46,6 +46,14 @@ CustomerID PK integer IDENTITY # 客戶編號
 | MySQL | 建表語句內的 `COMMENT` |
 | SQL Server | `sp_addextendedproperty`（`MS_Description`，schema 固定為 `dbo`） |
 | SQLite | 建表語句內的 `--`（SQLite 沒有註解功能） |
+
+左側編輯區是本工具自己的語法，不論選哪種資料庫，註解都用 `#`；匯出 SQL 時才轉成上表的寫法。
+
+匯出 SQL 時也會處理這些差異：
+
+- 預設值：`now()`、`true`／`false`、UUID 函式會換成各資料庫的寫法；沒加引號的文字和日期視為字串
+- MySQL 的 `text` 和 SQL Server 的 `nvarchar(max)` 不能當主鍵、外鍵、唯一值或索引，會改用 `varchar(255)`／`nvarchar(255)`
+- MySQL 的 `text`、`json`、`blob` 預設值與函式預設值需要 8.0.13 以上
 
 ## 本機執行
 

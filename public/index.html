@@ -58,7 +58,7 @@ header .sp{flex:1}
 #gm .ph .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.3);width:36px;padding:0}
 #gm .gb{padding:4px 12px 14px;display:grid;gap:6px}
 #gm .lab{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute);margin:10px 0 0}
-#gm select{height:34px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);padding:0 8px;font:14px Inter,sans-serif;width:100%}
+#gm select,#gm input[type=number]{height:34px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);padding:0 8px;font:14px Inter,sans-serif;width:100%}
 #gm .gn{margin:0;font-size:12px;color:var(--mute);line-height:1.45}
 
 #gm .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -147,7 +147,7 @@ main.nocode{grid-template-columns:minmax(0,1fr)}main.nocode #ed,main.nocode #spl
 .lk{fill:color-mix(in srgb,var(--acc) 11%,transparent)}
 .ol{fill:none;stroke:var(--acc);stroke-width:2;pointer-events:none}.tbl.sel .ol{stroke-width:4}
 .hz{fill:transparent}
-.add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:#fff;stroke-width:2}
+.add{opacity:0;cursor:pointer}.add circle{fill:var(--acc)}.add path{stroke:var(--onacc);stroke-width:2}
 .tbl:hover .add,.tbl.sel .add{opacity:1}.add:hover circle{fill:var(--ink)}
 .tbl.muted:not(.sel) .add,.tbl.muted:not(.sel) .cn{opacity:0}
 .cn{fill:var(--card);stroke:var(--acc);stroke-width:1.5;opacity:0;cursor:crosshair}.tbl:hover .cn,.tbl.sel .cn,.linking .cn{opacity:1}
@@ -241,7 +241,7 @@ kbd{font:600 11px var(--mono);border:1px solid var(--line);border-bottom-width:2
   <input id="ied" hidden spellcheck="false" autocomplete="off" aria-label="直接編輯">
   <div id="cm" hidden role="menu"></div>
   <datalist id="types" hidden><option>int</option><option>bigint</option><option>varchar(255)</option><option>text</option><option>boolean</option><option>date</option><option>datetime</option><option>decimal(10,2)</option><option>money</option><option>uuid</option><option>float</option><option>json</option></datalist>
-  <div id="hint">點一下在右側編輯・右鍵看所有設定・拖曳紅點建立關聯・按 ? 看快捷鍵</div>
+  <div id="hint">點一下在右側編輯・右鍵看所有設定・拖曳圓點建立關聯・按 ? 看快捷鍵</div>
 </section>
 </main>
 </div>
@@ -263,6 +263,8 @@ select.btn{padding-right:8px}
 #help td:first-child{white-space:nowrap;color:var(--acc);font-family:var(--mono);font-weight:600}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
+#notice{position:fixed;z-index:61;left:50%;bottom:76px;transform:translateX(-50%);width:max-content;max-width:min(680px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:8px;font-size:14px;line-height:1.5;background:light-dark(#fff4d6,#3d3115);color:var(--ink);border:1px solid light-dark(#e0a100,#a87b0a);box-shadow:0 8px 28px rgba(0,0,0,.22)}
+#notice[hidden]{display:none}#notice .btn{flex:none}
 </style>
 <dialog id="dSql"><div class="dh"><h2>匯出 SQL</h2>
 <select class="btn" id="dial" aria-label="資料庫"><option value="pg">PostgreSQL</option><option value="my">MySQL</option><option value="ms">SQL Server</option><option value="lite">SQLite</option></select>
@@ -316,6 +318,7 @@ select.btn{padding-right:8px}
 <tr><td>?</td><td>開啟這個說明</td></tr>
 </table></div></dialog>
 <div id="toast" role="status"></div>
+<div id="notice" role="alert" hidden><span id="nMsg"></span><button class="btn" id="nAct"></button><button class="btn" id="nX" aria-label="關閉通知">×</button></div>
 <div id="gm" hidden><div class="gwin" role="dialog" aria-modal="true" aria-label="設定">
 <div class="ph"><span class="lb">設定</span><span style="flex:1"></span><button class="btn" id="gC" aria-label="關閉" data-tip="關閉" data-kbd="Esc">×</button></div>
 <div class="gbody">
@@ -328,8 +331,8 @@ select.btn{padding-right:8px}
 <div class="gpane">
 <section data-sec="look"><h3>外觀</h3>
 <div class="lab">深淺色<div class="seg" id="mode" role="group" aria-label="深淺色模式"><button type="button" data-m="auto">跟隨系統</button><button type="button" data-m="light">淺色</button><button type="button" data-m="dark">深色</button></div></div>
-<div class="lab">圖的強調色<div class="pal" id="pal" role="group" aria-label="圖的強調色"></div></div>
-<p class="gn">用在圖上的框線、關聯線、PK 標記、連接點和欄位底色。深色模式會自動調亮。</p>
+<div class="lab">強調色<div class="pal" id="pal" role="group" aria-label="強調色"></div></div>
+<p class="gn">用在整個網頁的按鈕、選取狀態和程式碼標色，以及圖上的框線、關聯線、PK 標記、連接點和欄位底色。深色模式會自動調亮。</p>
 <label class="lab">連線樣式<select id="oRoute"><option value="curve">曲線</option><option value="ortho">直角折線</option><option value="line">直線</option></select></label>
 <label class="sw"><span>顯示網格</span><input type="checkbox" id="oGrid"></label>
 <label class="sw"><span>顯示欄位型別</span><input type="checkbox" id="oTypes"></label>
@@ -341,6 +344,8 @@ select.btn{padding-right:8px}
 <label class="sw"><span>拖曳時對齊格線</span><input type="checkbox" id="oSnap"></label>
 <label class="lab">程式碼字級<select id="oFont"><option value="s">小</option><option value="m">中</option><option value="l">大</option></select></label>
 <label class="lab">新資料表的主鍵名稱<select id="oPk"><option value="TableID">表名＋ID（例如 CustomerID）</option><option value="id">id</option></select></label>
+<label class="lab">復原步數<input type="number" id="oHist" min="10" max="500" step="10" inputmode="numeric"></label>
+<p class="gn">可以復原的步數，10 到 500，預設 50。步驟存在這個瀏覽器，重新整理後仍可使用；調小會立刻丟掉較舊的步驟。</p>
 </section>
 <section data-sec="img" hidden><h3>匯出圖片</h3>
 <label class="lab">解析度<select id="oScale"><option value="1">1 倍</option><option value="2">2 倍</option><option value="3">3 倍</option></select></label>
@@ -483,7 +488,7 @@ function hlLine(raw,k,bad){
 }
 
 /* ---------- state ---------- */
-let LH=22;const OD={route:'curve',grid:true,types:true,snap:true,font:'m',pk:'TableID',scale:'2',trans:false,notes:true,acc:''};
+let LH=22;const OD={route:'curve',grid:true,types:true,snap:true,font:'m',pk:'TableID',scale:'2',trans:false,notes:true,acc:'',hist:50};
 let S={src:SAMPLE,pos:{},view:{x:40,y:40,k:1},db:'pg',code:true},P=null,geo={},prevNames=[];
 try{const s=JSON.parse(localStorage.getItem('erd.v1'));if(s&&typeof s.src==='string')S=Object.assign(S,s)}catch(e){}
 S.opt=Object.assign({},OD,S.opt||{});
@@ -492,8 +497,12 @@ function save(){clearTimeout(saveT);saveT=setTimeout(flush,300)}
 function flush(){
   clearTimeout(saveT);saveT=0;const put=()=>localStorage.setItem('erd.v1',JSON.stringify(S));
   /* 空間不夠時先放棄復原紀錄，保住圖的內容 */
-  try{put()}catch(e){try{localStorage.removeItem('erd.hist');put()}catch(e){}}
-  if(histDirty){histDirty=false;saveHist()}
+  try{put()}catch(e){
+    if(!/quota/i.test(e.name))return;
+    localStorage.removeItem('erd.hist');histDirty=true;
+    try{put()}catch(e){notice('full');return}
+  }
+  if(histDirty){histDirty=false;const kept=saveHist(),want=hist.length-1;notice(kept<want?'hist':'',kept)}
 }
 addEventListener('pagehide',()=>{if(saveT)flush()});
 
@@ -811,6 +820,22 @@ sp.addEventListener('pointerup',()=>on=false);}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
 $('bHelp').onclick=()=>$('help').showModal();
+/* 空間不足的通知：留在畫面上直到使用者關閉；關閉後同一個狀況不再重複跳出 */
+let nNow='',nOff='';
+function notice(kind,kept){
+  const el=$('notice'),key=kind==='hist'?'hist'+histMax():kind;
+  if(!key){nOff='';if(!nNow)return;nNow='';$('nMsg').textContent=`空間已經足夠，設定的 ${histMax()} 步都存得下。`;$('nAct').hidden=true;return}
+  if(key===nOff)return;
+  nNow=key;el.hidden=false;$('nAct').hidden=false;
+  $('nMsg').textContent=kind==='full'?'瀏覽器的儲存空間已滿，最新的修改沒有存進瀏覽器，重新整理後會消失。請先下載專案檔備份。'
+    :`瀏覽器的儲存空間不足：設定保留 ${histMax()} 步復原，目前只存得下 ${kept} 步，更早的步驟在重新整理後會消失。圖的內容已正常儲存。`;
+  $('nAct').textContent=kind==='full'?'下載專案檔':'調整步數';
+}
+$('nX').onclick=()=>{nOff=nNow;nNow='';$('notice').hidden=true};
+$('nAct').onclick=()=>{
+  if(nNow==='full'){$('bSaveProj').click();return}
+  if(gm.hidden)$('bGear').click();gm.querySelector('.gnav [data-sec=edit]').click();$('oHist').focus();$('oHist').select();
+};
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
 function copyLegacy(txt){const t=document.createElement('textarea');t.value=txt;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0';
   const a=document.activeElement;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}t.remove();if(a&&a.focus)a.focus();return ok}
@@ -826,12 +851,12 @@ const TYPES={
  ms:[['整數',['tinyint','smallint','int','bigint']],['小數',['decimal(p,s)','numeric(p,s)','money','smallmoney','float','real']],['文字',['nvarchar(n)','varchar(n)','nchar(n)','char(n)']],['日期時間',['date','time','datetime','datetime2','smalldatetime','datetimeoffset']],['其他',['bit','uniqueidentifier','varbinary(n)','xml']]],
  lite:[['型別',['integer','real','numeric','text','blob']]]};
 function specOf(d,base){for(const [,l] of TYPES[d])for(const sp of l){const b=sp.replace(/\(.*/,'');if(b===base)return{b,k:sp.includes('(p,s)')?'ps':sp.includes('(n)')?'n':''}}return null}
-const CANON={int:'int',integer:'int',int4:'int',mediumint:'int',serial:'int',bigint:'bigint',int8:'bigint',bigserial:'bigint',smallint:'smallint',int2:'smallint',tinyint:'tinyint',bool:'bool',boolean:'bool',bit:'bool',varchar:'varchar',nvarchar:'varchar',string:'varchar',char:'char',nchar:'char',text:'text',ntext:'text',tinytext:'text',mediumtext:'text',longtext:'text',datetime:'datetime',datetime2:'datetime',smalldatetime:'datetime',timestamp:'datetime',timestamptz:'datetime',datetimeoffset:'datetime',date:'date',time:'time',decimal:'decimal',numeric:'decimal',money:'money',smallmoney:'money',float:'float',real:'float',float4:'float',double:'double',float8:'double',uuid:'uuid',uniqueidentifier:'uuid',guid:'uuid',json:'json',jsonb:'json',blob:'blob',longblob:'blob',bytea:'blob',varbinary:'blob',binary:'blob'};
+const CANON={int:'int',integer:'int',int4:'int',mediumint:'int',serial:'int',bigint:'bigint',int8:'bigint',bigserial:'bigint',smallint:'smallint',int2:'smallint',tinyint:'tinyint',bool:'bool',boolean:'bool',bit:'bool',varchar:'varchar',nvarchar:'varchar',string:'varchar',char:'char',nchar:'char',text:'text',ntext:'text',tinytext:'text',mediumtext:'text',longtext:'text',datetime:'datetime',datetime2:'datetime',smalldatetime:'datetime',timestamp:'datetime',timestamptz:'datetime',datetimeoffset:'datetime',date:'date',time:'time',decimal:'decimal',numeric:'decimal',money:'money',smallmoney:'money',float:'float',real:'float',float4:'float',double:'double',float8:'double',uuid:'uuid',uniqueidentifier:'uuid',guid:'uuid',json:'json',jsonb:'json',blob:'blob',longblob:'blob',bytea:'blob',varbinary:'blob',binary:'blob',interval:'interval',inet:'inet',year:'year',xml:'xml'};
 const TGT={
- pg:{int:'integer',bigint:'bigint',smallint:'smallint',tinyint:'smallint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'timestamp',date:'date',time:'time',decimal:'numeric',money:'money',float:'real',double:'float8',uuid:'uuid',json:'jsonb',blob:'bytea'},
- my:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'datetime',date:'date',time:'time',decimal:'decimal',money:'decimal(19,4)',float:'float',double:'double',uuid:'char(36)',json:'json',blob:'blob'},
- ms:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'bit',varchar:'nvarchar',char:'nchar',text:'nvarchar(max)',datetime:'datetime2',date:'date',time:'time',decimal:'decimal',money:'money',float:'real',double:'float',uuid:'uniqueidentifier',json:'nvarchar(max)',blob:'varbinary(max)'},
- lite:{int:'integer',bigint:'integer',smallint:'integer',tinyint:'integer',bool:'integer',varchar:'text',char:'text',text:'text',datetime:'text',date:'text',time:'text',decimal:'numeric',money:'numeric',float:'real',double:'real',uuid:'text',json:'text',blob:'blob'}};
+ pg:{int:'integer',bigint:'bigint',smallint:'smallint',tinyint:'smallint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'timestamp',date:'date',time:'time',decimal:'numeric',money:'money',float:'real',double:'float8',uuid:'uuid',json:'jsonb',blob:'bytea',interval:'interval',inet:'inet',year:'smallint',xml:'xml'},
+ my:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'boolean',varchar:'varchar',char:'char',text:'text',datetime:'datetime',date:'date',time:'time',decimal:'decimal',money:'decimal(19,4)',float:'float',double:'double',uuid:'char(36)',json:'json',blob:'blob',interval:'varchar(50)',inet:'varchar(45)',year:'year',xml:'longtext'},
+ ms:{int:'int',bigint:'bigint',smallint:'smallint',tinyint:'tinyint',bool:'bit',varchar:'nvarchar',char:'nchar',text:'nvarchar(max)',datetime:'datetime2',date:'date',time:'time',decimal:'decimal',money:'money',float:'real',double:'float',uuid:'uniqueidentifier',json:'nvarchar(max)',blob:'varbinary(max)',interval:'nvarchar(50)',inet:'nvarchar(45)',year:'smallint',xml:'xml'},
+ lite:{int:'integer',bigint:'integer',smallint:'integer',tinyint:'integer',bool:'integer',varchar:'text',char:'text',text:'text',datetime:'text',date:'text',time:'text',decimal:'numeric',money:'numeric',float:'real',double:'real',uuid:'text',json:'text',blob:'blob',interval:'text',inet:'text',year:'integer',xml:'text'}};
 function convType(t,d){
   const m=(t||'').match(/^([^(]+)(\(.*\))?$/);if(!m)return t;
   const c=CANON[m[1].toLowerCase()];if(!c)return t;
@@ -844,6 +869,35 @@ const Q={pg:s=>`"${s}"`,my:s=>'`'+s+'`',ms:s=>`[${s}]`,lite:s=>`"${s}"`};
 const NOW={pg:'now()',my:'CURRENT_TIMESTAMP',ms:'GETDATE()',lite:'CURRENT_TIMESTAMP'};
 /* MySQL 的字串常值會解讀反斜線，需要另外跳脫 */
 const str=(d,v)=>(d==='ms'?'N':'')+"'"+(d==='my'?v.replace(/\\/g,'\\\\'):v).replace(/'/g,"''")+"'";
+/* 預設值：各資料庫的寫法不同，統一在這裡轉換 */
+const UUID={pg:'gen_random_uuid()',my:'(UUID())',ms:'NEWID()',lite:'(lower(hex(randomblob(16))))'};
+const baseOf=t=>(t||'').replace(/\(.*/,'').toLowerCase();
+function defSql(d,f,ty){
+  const v=f.def.trim(),kind=CANON[baseOf(f.type)],base=baseOf(ty),isText=/char|text|string/.test(base);
+  /* SQL Server 的中文字串要加 N，否則可能變成問號 */
+  const lit=x=>d==='ms'&&/^[ -~]*$/.test(x)?"'"+x.replace(/'/g,"''")+"'":str(d,x);
+  let r=v;const q=/^(?:'([^']*)'|"([^"]*)")$/.exec(v);
+  if(q)r=lit(q[1]??q[2]);
+  else if(/^((now|getdate|sysdatetime|getutcdate)\(\)|(current_(timestamp|date|time)|localtime(stamp)?)(\(\))?)$/i.test(v)){
+    const only=kind==='date'?'CURRENT_DATE':kind==='time'?'CURRENT_TIME':'';
+    r=only&&d==='my'?`(${only})`:only&&d==='lite'?only:NOW[d]}
+  else if(/^(gen_random_uuid|uuid_generate_v4|uuid|newid)\(\)$/i.test(v))r=UUID[d];
+  else if(!isText&&(/^(true|false)$/i.test(v)||(kind==='bool'&&/^[01]$/.test(v)))){
+    const on=/^(true|1)$/i.test(v);r=d==='pg'&&/^bool/.test(base)?String(on):d==='pg'||d==='ms'?(on?'1':'0'):v}
+  /* 沒加引號的文字和日期視為字串 */
+  else if(!/^(null|(current|session|system)_user|user)$/i.test(v)&&/^([\p{L}_][\p{L}\p{N}_-]*|\d{4}-\d{1,2}-\d{1,2}\S*)$/u.test(v))r=lit(v);
+  /* MySQL、SQLite 的運算式要包括號；MySQL 的 text／json／blob 只接受運算式 */
+  else if((d==='my'||d==='lite')&&/[(]/.test(v)&&v[0]!=='(')r=`(${v})`;
+  if(d==='my'&&/text|json|blob/.test(base)&&r[0]!=='('&&!/^null$/i.test(r))r=`(${r})`;
+  return r;
+}
+/* MySQL 的 text 和 SQL Server 的 nvarchar(max) 不能當主鍵、外鍵、唯一值或索引，改用 255 字的長度 */
+function keyType(d,t,f,ty){
+  if(!(f.pk||f.fk||f.uq||f.ix||P.rels.some(r=>(r.to===t.name&&r.toCol===f.name)||(r.from===t.name&&r.fromCol===f.name))))return ty;
+  if(d==='my'&&/^(tiny|medium|long)?text$/i.test(ty))return 'varchar(255)';
+  if(d==='ms'&&/^(n?varchar\(max\)|n?text)$/i.test(ty))return 'nvarchar(255)';
+  return ty;
+}
 /* MySQL 寫在建表語句內、SQLite 用 --，這裡只處理 PostgreSQL 與 SQL Server */
 function commentSql(d){
   if(d!=='pg'&&d!=='ms')return [];
@@ -864,15 +918,15 @@ function sql(d){
   out.push(`-- 由 ER 圖速寫產生（${DBS[d]}）`,'');
   const fks=P.rels.map(r=>{let o=r.from,oc=r.fromCol,t=r.to,tc=r.toCol;if(!r.lm&&r.rm)[o,oc,t,tc]=[t,tc,o,oc];return{o,oc,t,tc}});
   for(const t of P.tables){
-    const pk=t.fields.filter(f=>f.pk),litePk=lite&&pk.length===1&&pk[0].id;
+    const pk=t.fields.filter(f=>f.pk),serial=f=>/^(big|small)?serial$/i.test(f.type||''),auto=f=>f.id||(f.pk&&serial(f)),litePk=lite&&pk.length===1&&auto(pk[0]);
     const lines=t.fields.map(f=>{
-      let ty=f.type||'int';if(d!==S.db)ty=convType(ty,d);
+      let ty=f.type||'int';if(d!==S.db)ty=convType(ty,d);ty=keyType(d,t,f,ty);
       const note=noteOf(f.com),row=code=>({code:code+(d==='my'&&note?' COMMENT '+str(d,note):''),tail:lite&&note?' -- '+note:''});
       if(litePk&&f.pk)return row(`    ${q(f.name)} INTEGER PRIMARY KEY AUTOINCREMENT`);
       let s=`    ${q(f.name)} ${ty}`;
-      if(f.id&&!lite)s+=d==='pg'?' GENERATED BY DEFAULT AS IDENTITY':d==='my'?' AUTO_INCREMENT':' IDENTITY(1,1)';
+      if(auto(f)&&!lite&&!(d==='pg'&&serial(f)&&d===S.db))s+=d==='pg'?' GENERATED BY DEFAULT AS IDENTITY':d==='my'?' AUTO_INCREMENT':' IDENTITY(1,1)';
       s+=f.nul?' NULL':' NOT NULL';
-      if(f.def!=null)s+=' DEFAULT '+(/^now\(\)$/i.test(f.def)?NOW[d]:f.def);
+      if(f.def!=null)s+=' DEFAULT '+defSql(d,f,ty);
       return row(s);
     });
     const add=code=>lines.push({code,tail:''});
@@ -957,9 +1011,16 @@ const ACCENTS=[['','藍（預設）','#1d5fd1'],['#0e7c86','青'],['#2b8a3e','�
 $('pal').innerHTML=ACCENTS.map(([v,l,c])=>`<button type="button" data-c="${v}" style="--sw:${c||v}" aria-label="${l}" data-tip="${l}"></button>`).join('')+
   '<label data-tip="自訂顏色"><input type="color" id="oAcc" aria-label="自訂顏色" value="#1d5fd1"></label>';
 /* 只套用在圖（svg）上，按鈕等介面維持原色；匯出圖片會一起帶走 */
-function applyAccent(){const c=S.opt.acc;
-  if(/^#[0-9a-f]{6}$/i.test(c))svg.style.setProperty('--acc',`light-dark(${c},color-mix(in srgb,${c} 65%,#fff))`);
-  else svg.style.removeProperty('--acc')}
+/* 整個網頁共用 --acc；--onacc 是放在強調色上面的文字，選到淺色時改用深色字才看得清楚 */
+const lum=c=>c.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
+const onAcc=c=>1.05/(lum(c)+.05)>=3.5?'#fff':'#0b0d0f';
+function applyAccent(){
+  const c=S.opt.acc,st=document.documentElement.style;
+  if(!/^#[0-9a-f]{6}$/i.test(c)){st.removeProperty('--acc');st.removeProperty('--onacc');return}
+  const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+  st.setProperty('--acc',`light-dark(${c},color-mix(in srgb,${c} 65%,#fff))`);
+  st.setProperty('--onacc',`light-dark(${onAcc(rgb)},${onAcc(rgb.map(v=>v*.65+255*.35))})`);
+}
 function syncLook(){
   const c=S.opt.acc,m=S.mode||'auto',preset=ACCENTS.some(a=>a[0]===c),box=$('oAcc').parentNode;
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
@@ -968,10 +1029,13 @@ function syncLook(){
 }
 function syncDb(){$('db').value=S.db;syncLook();const o=S.opt;
   $('oRoute').value=o.route;$('oGrid').checked=o.grid;$('oTypes').checked=o.types;$('oNotes').checked=o.notes;$('oSnap').checked=o.snap;$('oFont').value=o.font;$('oPk').value=o.pk;$('oScale').value=String(o.scale);$('oTrans').checked=o.trans}
-function applyOpts(){const o=S.opt;applyAccent();cv.classList.toggle('nogrid',!o.grid);
+function applyOpts(){const o=S.opt;$('oHist').value=histMax();applyAccent();cv.classList.toggle('nogrid',!o.grid);
   const F={s:[12,19],m:[13.5,22],l:[15.5,25]}[o.font]||[13.5,22];LH=F[1];const c=$('code');c.style.setProperty('--fs',F[0]+'px');c.style.setProperty('--lh',F[1]+'px');
   if(P){render();highlight()}}
 const OPTMAP={oRoute:['route','v'],oGrid:['grid','c'],oTypes:['types','c'],oNotes:['notes','c'],oSnap:['snap','c'],oFont:['font','v'],oPk:['pk','v'],oScale:['scale','v'],oTrans:['trans','c']};
+$('oHist').onchange=e=>{
+  const v=Math.round(+e.target.value);if(e.target.value!==''&&v>=0)S.opt.hist=Math.min(500,Math.max(10,v));
+  e.target.value=histMax();trimHist();btns();histDirty=true;save()};
 gm.addEventListener('change',e=>{const m=OPTMAP[e.target.id];if(!m)return;S.opt[m[0]]=m[1]==='c'?e.target.checked:e.target.value;applyOpts();save()});
 $('bOpenProj').onclick=()=>$('fileIn').click();
 $('bSaveProj').onclick=()=>dlSave('er-diagram.json',JSON.stringify({app:'er-sketch',v:1,db:S.db,src:ta.value,pos:S.pos,es:S.es||{}},null,2));
@@ -1433,25 +1497,47 @@ function newTable(at){
 $('bAdd').onclick=()=>newTable();
 /* history */
 const hist=[];let hi=-1,lastSnap=0,lastKind='',restoring=false;
-const curStep=()=>({s:ta.value,p:JSON.stringify(S.pos),e:JSON.stringify(S.es||{})});
+let stepN=0;
+const curStep=()=>({n:++stepN,s:ta.value,p:JSON.stringify(S.pos),e:JSON.stringify(S.es||{})});
+const histMax=()=>Math.min(500,Math.max(10,Math.round(+S.opt.hist)||50));
+/* 要丟步驟時，從離目前位置較遠的那一端丟 */
+const farOld=(a,z)=>hi-a>z-1-hi;
+function trimHist(){while(hist.length>histMax()+1){if(farOld(0,hist.length)){hist.shift();hi--}else hist.pop()}}
 function snap(kind){
   kind=kind||'text';if(restoring)return;
   const c=curStep(),h=hist[hi];
   if(h&&h.s===c.s&&h.p===c.p&&h.e===c.e)return;
   const now=Date.now();hist.length=hi+1;
   if(kind===lastKind&&(kind==='text'||kind==='nudge')&&now-lastSnap<700&&hi>0)hist[hi]=c;else{hist.push(c);hi++}
-  if(hist.length>200){hist.shift();hi--}lastSnap=now;lastKind=kind;btns();histDirty=true;save();
+  trimHist();lastSnap=now;lastKind=kind;btns();histDirty=true;save();
 }
-/* 復原紀錄存在瀏覽器，重新整理後還能復原／重做。上限 100 萬字元（同網址的工具共用空間），超過就先丟最舊的步驟 */
+/* 復原紀錄存在瀏覽器：第一步存全文，之後每步只存跟前一步的差異 [開頭相同長度, 結尾相同長度, 中間新內容] */
+function diff(o,n){
+  if(o===n)return 0;const m=Math.min(o.length,n.length);let a=0,b=0;
+  while(a<m&&o.charCodeAt(a)===n.charCodeAt(a))a++;
+  while(b<m-a&&o.charCodeAt(o.length-1-b)===n.charCodeAt(n.length-1-b))b++;
+  return [a,b,n.slice(a,n.length-b)];
+}
+const undiff=(o,d)=>d?o.slice(0,d[0])+d[2]+o.slice(o.length-d[1]):o;
+function packStep(c,q){if(c.q!==q.n){c.q=q.n;c.d=JSON.stringify([diff(q.s,c.s),diff(q.p,c.p),diff(q.e,c.e)])}return c.d}
+/* 上限 200 萬字元（瀏覽器約給每個網址 500 萬，由同網址的工具共用）。回傳存進去的步數 */
 function saveHist(){
-  const J=hist.map(h=>JSON.stringify(h));let a=0,z=J.length,n=J.reduce((t,x)=>t+x.length,0);
-  while(n>1e6&&z-a>1)n-=J[a<hi?a++:--z].length;
-  try{localStorage.setItem('erd.hist',`{"i":${hi-a},"h":[${J.slice(a,z)}]}`)}catch(e){try{localStorage.removeItem('erd.hist')}catch(e){}}
+  let a=0,z=hist.length;
+  for(;;){
+    const {s,p,e}=hist[a],t=`{"i":${hi-a},"h":[${[JSON.stringify({s,p,e}),...hist.slice(a+1,z).map((c,i)=>packStep(c,hist[a+i]))]}]}`;
+    if(t.length<=2e6)try{localStorage.setItem('erd.hist',t);return z-a-1}catch(e){}
+    if(z-a<=1)break;
+    for(let k=Math.ceil((z-a)/10);k&&z-a>1;k--)farOld(a,z)?a++:z--;
+  }
+  try{localStorage.removeItem('erd.hist')}catch(e){}
+  return 0;
 }
 function loadHist(){
   hist.length=0;hi=-1;lastSnap=0;lastKind='';
-  try{const o=JSON.parse(localStorage.getItem('erd.hist'));
-    if(o&&o.h[o.i]&&o.h.every(h=>typeof h.s==='string'&&JSON.parse(h.p)&&JSON.parse(h.e))){hist.push(...o.h);hi=o.i}}catch(e){}
+  try{const o=JSON.parse(localStorage.getItem('erd.hist')),l=[];
+    for(const h of o.h){const q=l[l.length-1],c=Array.isArray(h)?{s:undiff(q.s,h[0]),p:undiff(q.p,h[1]),e:undiff(q.e,h[2])}:{s:h.s,p:h.p,e:h.e};
+      if(typeof c.s!=='string'||!JSON.parse(c.p)||!JSON.parse(c.e))throw 0;c.n=++stepN;l.push(c)}
+    if(l[o.i]){hist.push(...l);hi=o.i;trimHist()}}catch(e){}
   /* 內容對不上（例如另一個分頁改過）時，把目前內容接成新的一步 */
   if(hi>=0&&hist[hi].s===ta.value){hist[hi]=curStep();btns()}else snap('init');
 }
