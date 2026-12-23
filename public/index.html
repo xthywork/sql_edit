@@ -2,6 +2,16 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>
+/* PhotoShow 這類看圖擴充功能會把 ER 圖當成圖片，在 window 攔下 Esc，頁面收不到。
+   這裡趕在它之前登記，發現 Esc 沒有傳進頁面時才交給 escLost 補做；要放在樣式表之前，才不會等 CSS 下載。 */
+addEventListener('keydown',e=>{
+  if(e.code!=='Escape'&&e.key!=='Escape')return;
+  const dlg=document.querySelector('dialog[open]'),hit=()=>{got=true};let got=false;
+  document.addEventListener('keydown',hit,true);
+  setTimeout(()=>{document.removeEventListener('keydown',hit,true);if(!got&&window.escLost)escLost(e,dlg)},0);
+},true);
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ER 圖速寫</title>
 <meta name="description" content="一個用文字畫資料庫關聯圖（ER 圖）的網頁工具，類似 QuickDBD。左邊用簡單語法輸入資料表、欄位與關聯，右邊即時畫出可拖曳的資料表方塊與鴉爪符號連線。可以自動排列、縮放平移，並匯出 PostgreSQL、MySQL、SQL Server 的建表 SQL 或 PNG 圖片。">
@@ -1455,7 +1465,7 @@ function toggleCode(on){
 }
 $('bCode').onclick=()=>toggleCode();
 const _goto=gotoLine;gotoLine=i=>{if(!S.code)toggleCode(true);_goto(i)};
-document.addEventListener('keydown',e=>{
+function onKey(e){
   if(document.querySelector('dialog[open]'))return;
   const a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
   const mod=e.ctrlKey||e.metaKey,k=e.code==='Escape'?'Escape':e.key,lk=k.toLowerCase();
@@ -1500,7 +1510,10 @@ document.addEventListener('keydown',e=>{
     case 'i':case 'I':$('bImg').click();break;
     case '?':$('help').showModal();break;
   }
-});
+}
+document.addEventListener('keydown',onKey);
+/* Esc 被瀏覽器擴充功能攔走時的補做，見 <head> 的說明 */
+window.escLost=(e,dlg)=>{if(dlg){if(dlg.open)dlg.close()}else onKey(e)};
 /* database switch */
 $('db').value=S.db;
 $('db').onchange=e=>{
