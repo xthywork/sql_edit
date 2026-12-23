@@ -13,6 +13,7 @@
 - 匯出 PostgreSQL、MySQL、SQL Server、SQLite 建表 SQL
 - 匯出 PNG／JPG／SVG 圖片，下載或開啟專案檔（.json）
 - 內容自動保存在瀏覽器的 localStorage（key：`erd.v1`）
+- 復原／重做的步驟也會保存（key：`erd.hist`），重新整理後仍可使用；最多 200 步，圖很大時只保留較新的步驟
 
 ## 語法範例
 
