@@ -5,10 +5,14 @@
 ## 功能
 
 - 左邊用簡單語法輸入資料表、欄位與關聯，右邊即時畫出可拖曳的資料表與鴉爪符號連線
-- 自動排列、縮放平移、復原／重做
+- 自動排列、縮放平移、復原／重做，也可以直接在圖上點擊編輯
+- 點選資料表時，相連的資料表、關聯線與兩端欄位會一起強調，按 `Esc` 取消選取
+- 點關聯線顯示兩端的多重性（`0..1`、`1..1`、`0..*`、`1..*`），再點一次開啟編輯
+- 可切換深淺色，並用色盤更換圖的強調色
+- 資料表與欄位可加中文註解：顯示在圖上（可在設定關閉），並匯出到 SQL
 - 匯出 PostgreSQL、MySQL、SQL Server、SQLite 建表 SQL
 - 匯出 PNG／JPG／SVG 圖片，下載或開啟專案檔（.json）
-- 內容自動保存在瀏覽器的 localStorage
+- 內容自動保存在瀏覽器的 localStorage（key：`erd.v1`）
 
 ## 語法範例
 
@@ -26,6 +30,21 @@ CustomerID integer FK >- Customer.CustomerID
 ```
 
 關聯符號：`>-` 多對一、`-<` 一對多、`-` 一對一、`>-<` 多對多，加 `0` 表示可選（例如 `>-0`）。
+
+`#` 之後是註解（`#` 前要空一格）。寫在資料表名稱或欄位後面的註解會顯示在圖上，也會匯出到 SQL；單獨一行的註解只留在文字裡。
+
+```
+Customer # 客戶資料表
+-
+CustomerID PK integer IDENTITY # 客戶編號
+```
+
+| 資料庫 | SQL 匯出的註解寫法 |
+|---|---|
+| PostgreSQL | `COMMENT ON TABLE`／`COMMENT ON COLUMN` |
+| MySQL | 建表語句內的 `COMMENT` |
+| SQL Server | `sp_addextendedproperty`（`MS_Description`，schema 固定為 `dbo`） |
+| SQLite | 建表語句內的 `--`（SQLite 沒有註解功能） |
 
 ## 本機執行
 
