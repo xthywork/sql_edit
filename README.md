@@ -32,13 +32,20 @@ CustomerID integer FK >- Customer.CustomerID
 
 關聯符號：`>-` 多對一、`-<` 一對多、`-` 一對一、`>-<` 多對多，加 `0` 表示可選（例如 `>-0`）。
 
-`#` 之後是註解（`#` 前要空一格）。寫在資料表名稱或欄位後面的註解會顯示在圖上，也會匯出到 SQL；單獨一行的註解只留在文字裡。
+註解可以寫成 `-- 註解`、`# 註解`（`#` 前要空一格）或 `/* 註解 */`。寫在資料表名稱或欄位後面的註解會顯示在圖上，也會匯出到 SQL；單獨寫的註解只留在文字裡，其中 `/* */` 可以跨多行。
 
 ```
-Customer # 客戶資料表
+Customer -- 客戶資料表
 -
-CustomerID PK integer IDENTITY # 客戶編號
+CustomerID PK integer IDENTITY -- 客戶編號
 ```
+
+切換資料庫時，左側的註解會自動換成該資料庫支援的寫法：
+
+| 切換到 | 處理方式 |
+|---|---|
+| PostgreSQL、SQL Server、SQLite | 不支援 `#`，改成 `--` |
+| MySQL | 三種都支援，不更動；只有 `--註解` 會補上空格，變成 `-- 註解` |
 
 | 資料庫 | SQL 匯出的註解寫法 |
 |---|---|
@@ -47,7 +54,7 @@ CustomerID PK integer IDENTITY # 客戶編號
 | SQL Server | `sp_addextendedproperty`（`MS_Description`，schema 固定為 `dbo`） |
 | SQLite | 建表語句內的 `--`（SQLite 沒有註解功能） |
 
-左側編輯區是本工具自己的語法，不論選哪種資料庫，註解都用 `#`；匯出 SQL 時才轉成上表的寫法。
+左側編輯區是本工具自己的語法，不論用哪種註解寫法，匯出 SQL 時都會轉成上表的寫法。
 
 匯出 SQL 時也會處理這些差異：
 

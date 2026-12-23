@@ -292,7 +292,8 @@ select.btn{padding-right:8px}
 <tr><td>- 表.欄</td><td>一對一</td></tr>
 <tr><td>&gt;-&lt; 表.欄</td><td>多對多</td></tr>
 <tr><td>0</td><td>在 - 旁加 0 表示可選，例如 <code>&gt;-0</code>、<code>0-</code></td></tr>
-<tr><td># 註解</td><td>寫在資料表名稱或欄位後面（# 前要空一格），會顯示在圖上並匯出到 SQL；單獨一行的註解不會顯示</td></tr>
+<tr><td>-- 註解</td><td>寫在資料表名稱或欄位後面，會顯示在圖上並匯出到 SQL；單獨一行的註解不會顯示</td></tr>
+<tr><td># 註解<br>/* 註解 */</td><td>也可以這樣寫。# 前要空一格；/* */ 單獨寫時可以跨多行。切換到不支援 # 的資料庫時，會自動改成 --</td></tr>
 </table>
 <h3 style="font:700 17px 'Inter Tight',Inter,sans-serif;margin:22px 0 8px">快捷鍵</h3>
 <p class="note" style="margin:0 0 8px">Mac 請用 ⌘ 取代 Ctrl。在輸入框裡打字時，單鍵快捷鍵不會觸發。</p>
@@ -369,71 +370,100 @@ select.btn{padding-right:8px}
 const $=id=>document.getElementById(id);
 const ta=$('ta'),hl=$('hl'),gut=$('gut'),svg=$('svg'),vp=$('vp'),eg=$('eg'),tg=$('tg'),cv=$('cv');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SAMPLE=`# 用文字描述資料表，右邊會即時畫出 ER 圖
-# 關係：>- 多對一、-< 一對多、- 一對一、>-< 多對多
-# 資料表或欄位後面的 # 是中文名稱，其他說明單獨寫一行
+const SAMPLE=`-- 用文字描述資料表，右邊會即時畫出 ER 圖
+-- 關係：>- 多對一、-< 一對多、- 一對一、>-< 多對多
+-- 資料表或欄位後面的 -- 是中文名稱，其他說明單獨寫一行（也可以用 # 或 /* */）
 
-Customer # 客戶
+Customer -- 客戶
 -
-CustomerID PK integer IDENTITY # 客戶編號
-Name varchar(100) # 客戶姓名
-Email varchar(200) UNIQUE # 電子郵件
-Phone varchar(30) NULL # 聯絡電話
-CreatedAt timestamp default=now() # 建立時間
+CustomerID PK integer IDENTITY -- 客戶編號
+Name varchar(100) -- 客戶姓名
+Email varchar(200) UNIQUE -- 電子郵件
+Phone varchar(30) NULL -- 聯絡電話
+CreatedAt timestamp default=now() -- 建立時間
 
-Order as o # 訂單
+Order as o -- 訂單
 -
-OrderID PK integer IDENTITY # 訂單編號
-CustomerID integer FK >- Customer.CustomerID # 下單客戶
-OrderDate timestamp # 下單時間
-Status varchar(20) default='pending' INDEX # 訂單狀態
-Total numeric(10,2) # 總金額
+OrderID PK integer IDENTITY -- 訂單編號
+CustomerID integer FK >- Customer.CustomerID -- 下單客戶
+OrderDate timestamp -- 下單時間
+Status varchar(20) default='pending' INDEX -- 訂單狀態
+Total numeric(10,2) -- 總金額
 
-OrderLine # 訂單明細
+OrderLine -- 訂單明細
 -
-OrderLineID PK integer IDENTITY # 明細編號
-OrderID integer FK >- o.OrderID # 所屬訂單
-ProductID integer FK >- Product.ProductID # 商品編號
-Quantity integer default=1 # 數量
-UnitPrice numeric(10,2) # 單價
+OrderLineID PK integer IDENTITY -- 明細編號
+OrderID integer FK >- o.OrderID -- 所屬訂單
+ProductID integer FK >- Product.ProductID -- 商品編號
+Quantity integer default=1 -- 數量
+UnitPrice numeric(10,2) -- 單價
 
-Product # 商品
+Product -- 商品
 -
-ProductID PK integer IDENTITY # 商品編號
-Name varchar(200) INDEX # 商品名稱
-Price numeric(10,2) # 定價
-CategoryID integer NULL FK >-0 Category.CategoryID # 所屬分類
+ProductID PK integer IDENTITY -- 商品編號
+Name varchar(200) INDEX -- 商品名稱
+Price numeric(10,2) -- 定價
+CategoryID integer NULL FK >-0 Category.CategoryID -- 所屬分類
 
-Category # 商品分類
+Category -- 商品分類
 -
-CategoryID PK integer IDENTITY # 分類編號
-Name varchar(100) UNIQUE # 分類名稱
-# 最上層分類的 ParentID 留空
-ParentID integer NULL FK >-0 Category.CategoryID # 上層分類
+CategoryID PK integer IDENTITY -- 分類編號
+Name varchar(100) UNIQUE -- 分類名稱
+-- 最上層分類的 ParentID 留空
+ParentID integer NULL FK >-0 Category.CategoryID -- 上層分類
 `;
 
 /* ---------- parser ---------- */
+/* 註解可寫成 --、# 或 /* *\/；# 前面要有空白，加了引號的預設值裡面不算註解。
+   s：把註解換成等長空白的程式碼；c：每則註解的 [起, 訖]；open：這一行的 /* 沒有結束 */
+const CUT=/default=(?:'[^']*'|"[^"]*")|(^|\s)#[^\n]*|--[^\n]*|\/\*[^\n]*?\*\/|\/\*[^\n]*/gi;
+function cut(raw){
+  const c=[];let s='',p=0,open=false,m;CUT.lastIndex=0;
+  while((m=CUT.exec(raw))){
+    if(/^default=/i.test(m[0]))continue;
+    const a=m.index+(m[1]||'').length,z=m.index+m[0].length;
+    c.push([a,z]);s+=raw.slice(p,a)+' '.repeat(z-a);p=z;open=/^\/\*(?![^]*\*\/)/.test(raw.slice(a,z));
+  }
+  return {s:s+raw.slice(p),c,open};
+}
+/* 跨行的 /* 從第 i 行開始，回傳 *\/ 所在的行；沒有結束、或先遇到另一個 /* 時回傳 -1 */
+function blockEnd(L,i){
+  for(let j=i+1;j<L.length;j++){const z=L[j].indexOf('*/'),a=L[j].indexOf('/*');if(z>=0&&(a<0||z<a))return j;if(a>=0)return -1}
+  return -1;
+}
 const REL=/(>?0?-0?<?)\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)/;
 function parse(src){
   const L=src.split('\n'),tables=[],rels=[],errs=[],kinds=[];
-  let cur=null,dash=false;
+  let cur=null,dash=false,blk=-1;
   L.forEach((raw,i)=>{
-    const ci=raw.search(/(^|\s)#/);
-    const s=(ci<0?raw:raw.slice(0,ci)).trim();
+    if(i<=blk){kinds[i]='m';if(cur)cur.end=i;return}
     if(!raw.trim()){kinds[i]='b';cur=null;return}
-    if(!s){kinds[i]='c';if(cur)cur.end=i;return}
+    /* 資料表名稱下一行的 - 或 -- 是分隔線，不是註解 */
+    if(cur&&dash&&/^-+$/.test(raw.trim())){cur.end=i;dash=false;kinds[i]='d';return}
+    const {s:code,c,open}=cut(raw),s=code.trim();
+    const com=c.length>1?'-- '+c.map(([a,z])=>noteOf(raw.slice(a,z))).filter(Boolean).join(' '):c.length?raw.slice(...c[0]).trim():'';
+    if(!s){
+      kinds[i]='c';if(cur)cur.end=i;
+      if(open){
+        kinds[i]='m';blk=blockEnd(L,i);
+        if(blk<0)errs.push({i,msg:'「/*」沒有對應的「*/」'});
+        else if(cut(L[blk].slice(L[blk].indexOf('*/')+2)).s.trim())errs.push({i:blk,msg:'「*/」後面的內容請換到下一行'});
+      }
+      return;
+    }
+    if(open)errs.push({i,msg:'名稱或欄位後面的「/*」要在同一行用「*/」結束'});
     if(!cur){
       const m=s.match(/^([A-Za-z_]\w*)(?:\s+as\s+([A-Za-z_]\w*))?$/i);
       if(!m){errs.push({i,msg:'無法辨識的資料表名稱（只能用英文、數字、底線）'});kinds[i]='x';return}
       if(tables.some(t=>t.name===m[1]))errs.push({i,msg:`資料表「${m[1]}」重複定義`});
-      cur={name:m[1],alias:m[2]||'',fields:[],line:i,end:i,com:ci<0?'':raw.slice(ci).trim()};tables.push(cur);dash=true;kinds[i]='h';return;
+      cur={name:m[1],alias:m[2]||'',fields:[],line:i,end:i,com};tables.push(cur);dash=true;kinds[i]='h';return;
     }
     cur.end=i;
     if(dash&&/^-+$/.test(s)){dash=false;kinds[i]='d';return}
     if(dash){errs.push({i,msg:'資料表名稱的下一行應該是「-」'});dash=false}
     const nm=s.match(/^([A-Za-z_]\w*)\s*/);
     if(!nm){errs.push({i,msg:'欄位名稱只能用英文、數字、底線'});kinds[i]='x';return}
-    const f={name:nm[1],type:'',pk:0,fk:0,nul:0,uq:0,ix:0,id:0,def:null,line:i,rel:null,com:ci<0?'':raw.slice(ci).trim()};
+    const f={name:nm[1],type:'',pk:0,fk:0,nul:0,uq:0,ix:0,id:0,def:null,line:i,rel:null,com};
     let rest=s.slice(nm[0].length);
     rest=rest.replace(/default=('[^']*'|"[^"]*"|\S+)/i,(_,v)=>{f.def=v;return ' '}).replace(/\bNOT\s+NULL\b/i,' ');
     const r=rest.match(REL);
@@ -465,26 +495,30 @@ function parse(src){
 /* ---------- highlight ---------- */
 const TOK=/(default=(?:'[^']*'|"[^"]*"|\S+))|(>?0?-0?<?\s*[A-Za-z_]\w*\.[A-Za-z_]\w*)|\b(PK|FK|NULL|NOT|UNIQUE|INDEX|IDENTITY|AUTOINCREMENT|AUTO_INCREMENT)\b|([^\s(]+(?:\([^)]*\))?)/gi;
 function hlLine(raw,k,bad){
-  const ci=raw.search(/(^|\s)#/);
-  let code=ci<0?raw:raw.slice(0,ci),com=ci<0?'':raw.slice(ci);
-  let out='';
-  if(k==='h'){out=esc(code).replace(/(\s+as\s+)(\w+)/i,'<u>$1$2</u>');out=`<span class="h">${out}</span>`}
-  else if(k==='d')out=`<span class="m">${esc(code)}</span>`;
-  else if(k==='f'){
-    let last=0,n=0;TOK.lastIndex=0;let m;
-    while((m=TOK.exec(code))){
-      out+=esc(code.slice(last,m.index));
-      const v=esc(m[0]);
-      if(m[1])out+=`<span class="d">${v}</span>`;
-      else if(m[2])out+=`<span class="r">${v}</span>`;
-      else if(m[3])out+=`<span class="k">${v}</span>`;
-      else{n++;out+=n===2?`<span class="t">${v}</span>`:v}
-      last=m.index+m[0].length;
-    }
-    out+=esc(code.slice(last));
-  } else out=esc(code);
-  if(bad||k==='x')out=`<span class="x">${out||' '}</span>`;
-  return out+(com?`<span class="c">${esc(com)}</span>`:'');
+  if(k==='m')return `<span class="c${bad?' x':''}">${esc(raw)}</span>`;
+  let n=0;
+  const code=t=>{
+    let out='';
+    if(k==='h'){out=esc(t).replace(/(\s+as\s+)(\w+)/i,'<u>$1$2</u>');out=`<span class="h">${out}</span>`}
+    else if(k==='d')out=`<span class="m">${esc(t)}</span>`;
+    else if(k==='f'){
+      let last=0,m;TOK.lastIndex=0;
+      while((m=TOK.exec(t))){
+        out+=esc(t.slice(last,m.index));
+        const v=esc(m[0]);
+        if(m[1])out+=`<span class="d">${v}</span>`;
+        else if(m[2])out+=`<span class="r">${v}</span>`;
+        else if(m[3])out+=`<span class="k">${v}</span>`;
+        else{n++;out+=n===2?`<span class="t">${v}</span>`:v}
+        last=m.index+m[0].length;
+      }
+      out+=esc(t.slice(last));
+    } else out=esc(t);
+    return (bad||k==='x')&&t.trim()?`<span class="x">${out}</span>`:out;
+  };
+  let res='',p=0;
+  for(const [a,z] of cut(raw).c){res+=code(raw.slice(p,a))+`<span class="c">${esc(raw.slice(a,z))}</span>`;p=z}
+  return res+code(raw.slice(p));
 }
 
 /* ---------- state ---------- */
@@ -513,9 +547,22 @@ const HH=34,RH=26,KW=30;
 const FT='700 14px "Inter Tight",Inter,sans-serif',FN='600 13px Inter,sans-serif',FY='12px "JetBrains Mono",monospace';
 const typeLabel=f=>(f.type||'')+(f.nul?'?':'');
 
-/* 註解存成原始的「# 文字」，這兩個函式負責互轉 */
-const noteOf=c=>(c||'').replace(/^#\s*/,'').trim();
-const toCom=v=>v.trim()?'# '+v.trim():'';
+/* 註解連同符號一起存，這兩個函式負責互轉。改內容時沿用原本的符號，新註解沿用圖中第一則的符號 */
+const noteOf=c=>{c=(c||'').trim();const m=c.match(/^\/\*+([^]*?)\**\/$/);return (m?m[1]:c.replace(/^(#+|--+|\/\*+)/,'')).trim()};
+function toCom(v,old){
+  v=v.trim();if(!v)return '';
+  if(!old)for(const t of P.tables)if((old=[t,...t.fields].map(x=>x.com).find(Boolean)))break;
+  const k=(old||'').slice(0,2);
+  return k==='/*'&&!v.includes('*/')?`/* ${v} */`:(k[0]==='#'?'# ':'-- ')+v;
+}
+/* 換成資料庫 d 支援的寫法：# 只有 MySQL 支援；MySQL 的 -- 後面一定要有空白 */
+function convCom(c,d,sep){
+  if(d==='my')return c.replace(/^--(?=\S)/,'-- ');
+  if(c[0]!=='#')return c;
+  const v=c.replace(/^#+/,'');
+  /* 分隔線之前單獨一個 -- 會被當成分隔線 */
+  return v.trim()?'--'+(/^\s/.test(v)?'':' ')+v:sep?'/* */':'--';
+}
 const FC='400 12px Inter,sans-serif',NOTE_MAX=220;
 function clip(s,max){
   if(tw(s,FC)<=max)return s;
@@ -772,7 +819,7 @@ function dropField(){
   let ins;
   if(tg2.k<T.fields.length)ins=T.fields[tg2.k].line;
   else if(T.fields.length)ins=T.fields[T.fields.length-1].line+1;
-  else ins=(P.kinds[T.line+1]==='d'?T.line+2:T.line+1);
+  else{ins=T.line+1;for(let i=ins;i<=T.end;i++)if(P.kinds[i]==='d')ins=i+1}
   if(ins>rem){L.splice(ins,0,text);L.splice(rem,1)}else{L.splice(rem,1);L.splice(ins,0,text)}
   commit(L.join('\n'));
   const nt=P.by[T.name];select(T.name,{k:'f',j:Math.min(tg2.k,nt?nt.fields.length-1:0)});
@@ -1063,9 +1110,9 @@ $('cpImg').onclick=async()=>{try{if(!pngBlob)throw 0;await navigator.clipboard.w
 
 /* ---------- diagram -> text ---------- */
 const epop=$('epop'),pan=$('pan');
-const isName=s=>/^[A-Za-z_]\w*$/.test(s),isType=s=>/^[^\s(#]+(\([^)#]*\))?$/.test(s);
+const isName=s=>/^[A-Za-z_]\w*$/.test(s),isType=s=>/^[^\s(#]+(\([^)#]*\))?$/.test(s)&&!/--|\/\*/.test(s);
 function fieldLine(f){
-  let d=f.def;if(d!=null&&d!==''&&/\s/.test(d)&&!/^['"].*['"]$/.test(d))d=`'${d.replace(/'/g,'')}'`;
+  let d=f.def;if(d!=null&&d!==''&&/\s|--|\/\*/.test(d)&&!/^['"].*['"]$/.test(d))d=`'${d.replace(/'/g,'')}'`;
   return [f.name,f.type||'int',f.pk&&'PK',(f.fk||f.rel)&&'FK',f.nul&&'NULL',f.uq&&'UNIQUE',f.ix&&'INDEX',f.id&&'IDENTITY',
     d!=null&&d!==''&&'default='+d,f.rel&&`${f.rel.op} ${f.rel.raw||f.rel.to}.${f.rel.col}`].filter(Boolean).join(' ')+(f.com?' '+f.com:'');
 }
@@ -1255,12 +1302,12 @@ function rerenderOf(root){return root===pan?renderPanel:renderInline}
 function bindForm(root){
   root.addEventListener('input',e=>{
     const el=e.target;if(!M)return;
-    if(el.classList.contains('tN'))M.name=el.value.trim();else if(el.classList.contains('tA'))M.alias=el.value.trim();else if(el.classList.contains('tNote'))M.com=toCom(el.value);
+    if(el.classList.contains('tN'))M.name=el.value.trim();else if(el.classList.contains('tA'))M.alias=el.value.trim();else if(el.classList.contains('tNote'))M.com=toCom(el.value,M.com);
     else{const c=el.closest('.fc');if(!c)return;const f=M.fields[+c.dataset.j];if(!f)return;
       if(el.classList.contains('fN'))f.name=el.value.trim();
       else if(el.matches('.fP1,.fP2,.fTc'))f.type=composeType(c);
       else if(el.classList.contains('fD'))f.def=el.value.trim()||null;
-      else if(el.classList.contains('fNote'))f.com=toCom(el.value);
+      else if(el.classList.contains('fNote'))f.com=toCom(el.value,f.com);
       else return;}
     writeModel();
   });
@@ -1626,10 +1673,22 @@ window.escLost=(e,dlg)=>{if(dlg){if(dlg.open)dlg.close()}else onKey(e)};
 /* database switch */
 $('db').value=S.db;
 $('db').onchange=e=>{
-  const d=e.target.value;S.db=d;const L=ta.value.split('\n');let n=0;
-  for(const t of P.tables)for(const f of t.fields){const nt=convType(f.type,d);if(f.type&&nt!==f.type){const re=new RegExp('(\\s)'+f.type.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s|$)');L[f.line]=L[f.line].replace(re,'$1'+nt);n++}}
-  commit(L.join('\n'));save();if(sel){buildModel();if(panOpen)renderPanel();if(inlOpen)renderInline()}
-  toast(`已切換為 ${DBS[d]}`+(n?`，轉換了 ${n} 個欄位型別（Ctrl+Z 可復原）`:''));
+  if(ta.value!==S.src){clearTimeout(ut);update()}
+  const d=e.target.value;S.db=d;const L=ta.value.split('\n'),did=[];let n=0,k=0,sep=false;
+  for(const t of P.tables)for(const f of t.fields){
+    const nt=convType(f.type,d);if(!f.type||nt===f.type)continue;
+    const {s}=cut(L[f.line]),re=new RegExp('\\s'+f.type.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s|$)','g');
+    re.lastIndex=s.match(/^\s*\w*/)[0].length;const m=re.exec(s);
+    if(m){L[f.line]=L[f.line].slice(0,m.index+1)+nt+L[f.line].slice(m.index+1+f.type.length);n++}
+  }
+  L.forEach((raw,i)=>{
+    const kd=P.kinds[i];if(kd==='h')sep=true;else if(kd==='d'||kd==='f')sep=false;
+    if(kd==='m')return;
+    for(const [a,z] of cut(raw).c.reverse()){const o=raw.slice(a,z),c=convCom(o,d,sep&&kd==='c');if(c!==o){L[i]=L[i].slice(0,a)+c+L[i].slice(z);k++}}
+  });
+  lastKind='';commit(L.join('\n'));save();if(sel){buildModel();if(panOpen)renderPanel();if(inlOpen)renderInline()}
+  if(n)did.push(`轉換了 ${n} 個欄位型別`);if(k)did.push(d==='my'?`${k} 則註解的 -- 後面補上空格`:`${k} 則註解從 # 改成 --`);
+  toast(`已切換為 ${DBS[d]}`+(did.length?`，${did.join('、')}（Ctrl+Z 可復原）`:''));
 };
 
 /* ---------- boot ---------- */
